@@ -1,0 +1,1 @@
+import{H as e,R as t,h as n,t as r,y as i}from"./_plugin-vue_export-helper-CEHqdxVI.js";var a={},o={class:`user_layout`};function s(r,a){let s=e(`router-view`);return t(),n(`div`,o,[i(s)])}var c=r(a,[[`render`,s],[`__scopeId`,`data-v-edf5aa15`]]);export{c as default};

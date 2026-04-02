@@ -1,0 +1,27 @@
+{
+  "name": "ordering_system_backend",
+  "version": "1.0.0",
+  "description": "点餐系统后端服务",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": [
+    "ordering",
+    "food",
+    "restaurant"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "cors": "^2.8.6",
+    "echarts": "^6.0.0",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
+    "multer": "^2.1.1",
+    "pinia": "^3.0.4",
+    "sqlite3": "^6.0.1",
+    "xlsx": "^0.18.5"
+  }
+}
