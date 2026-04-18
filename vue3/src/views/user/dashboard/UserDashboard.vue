@@ -4,7 +4,7 @@
       <div class="logo_container">
         <img src="@/assets/logo.jpg" alt="Logo" class="logo" />
       </div>
-      <h1>alocs点餐系统</h1> 
+      <h1>alocs点餐系统</h1>
       <div class="header_actions">
         <button class="settings_btn" @click="handle_go_settings">设置</button>
         <button class="logout_btn" @click="handle_logout">退出</button>
@@ -12,117 +12,228 @@
     </div>
 
     <div class="content">
-      <div class="welcome_card">
-        <h2>欢迎，{{ user_name }}！</h2>
-        <div class="user_info">
-          <p v-if="user_hire_date">入职时间：{{ user_hire_date }}</p>
-          <p v-if="user_hire_date && config.years_threshold">
-            <span v-if="is_threshold_reached">入职满{{ config.years_threshold }}年</span>
-            <span v-else>距离入职{{ config.years_threshold }}年还有{{ days_to_threshold }}天</span>
-          </p>
-          <div v-if="user_hire_date && config.years_threshold" class="threshold_progress">
-            <div class="progress_bar">
-              <div 
-                class="progress_fill" 
-                :style="{ width: threshold_progress + '%' }"
-                :class="{ 'completed': is_threshold_reached }"
-              ></div>
+      <!-- 欢迎信息 + 金额 左右布局 -->
+      <div class="info_row">
+        <div class="welcome_card">
+          <h2>欢迎，{{ user_name }}！</h2>
+          <div class="user_info">
+            <p v-if="user_hire_date">入职时间：{{ user_hire_date }}</p>
+            <p v-if="user_hire_date && config.years_threshold">
+              <span v-if="is_threshold_reached">入职满{{ config.years_threshold }}年</span>
+              <span v-else>距离入职{{ config.years_threshold }}年还有{{ days_to_threshold }}天</span>
+            </p>
+            <div v-if="user_hire_date && config.years_threshold" class="threshold_progress">
+              <div class="progress_bar">
+                <div 
+                  class="progress_fill" 
+                  :style="{ width: threshold_progress + '%' }"
+                  :class="{ 'completed': is_threshold_reached }"
+                ></div>
+              </div>
+              <div class="progress_text">{{ Math.round(threshold_progress) }}%</div>
             </div>
-            <div class="progress_text">{{ Math.round(threshold_progress) }}%</div>
           </div>
+        </div>
+        <div class="amount_card">
+          <div class="amount_label">支付费用</div>
+          <div class="amount_value">¥{{ user_amount }}</div>
         </div>
       </div>
 
       <div class="action_area">
-        <div class="amount_card">
-          <div class="amount_display">
-            支付费用：<span class="amount_value">¥{{ user_amount }}</span>
-          </div>
-        </div>
-
         <div class="order_card">
           <div v-if="loading" class="loading">加载中...</div>
           <div v-else>
-            <div class="remark_section">
-              <div class="remark_label">备注信息</div>
-              <textarea
-                v-model="user_remark"
-                class="remark_input"
-                placeholder="请创建备注并保存"
-                rows="3"
-              />
-              <button 
-                class="save_remark_btn" 
-                @click="handle_save_remark"
-                :disabled="saving_remark"
-              >
-                {{ saving_remark ? '保存中...' : '保存备注' }}
-              </button>
-              <p v-if="remark_msg" :class="['msg', remark_success ? 'success' : 'error']">{{ remark_msg }}</p>
+            <!-- 点餐模式选择 -->
+            <div class="order_mode_section">
+              <div class="order_mode_label">点餐模式</div>
+              <el-radio-group v-model="order_mode" class="order_mode_group">
+                <el-radio-button value="today">今日点餐</el-radio-button>
+                <el-radio-button value="multi_day">连续多天点餐</el-radio-button>
+              </el-radio-group>
             </div>
-            <div v-if="ordered" class="ordered_area">
-              <div class="ordered_msg">
-                <span class="success_icon">✓</span>
-                今日已点餐
+
+            <!-- 今日点餐模式 -->
+            <div v-if="order_mode === 'today'">
+              <div class="remark_section">
+                <div class="remark_label">备注信息</div>
+                <el-input
+                  v-model="user_remark"
+                  type="textarea"
+                  placeholder="请输入备注"
+                  :rows="2"
+                />
               </div>
-              <button 
-                class="cancel_order_btn" 
-                @click="handle_cancel_order"
-                :disabled="canceling"
-              >
-                {{ canceling ? '取消中...' : '取消点餐' }}
-              </button>
+              <div v-if="ordered" class="ordered_area">
+                <div class="ordered_msg">
+                  <span class="success_icon">✓</span>
+                  今日已点餐
+                </div>
+                <el-button type="danger" @click="handle_cancel_order" :loading="canceling">
+                  取消点餐
+                </el-button>
+              </div>
+              <div v-else class="order_btn_area">
+                <el-button type="success" size="large" @click="handle_order_today" :loading="ordering" class="order_btn">
+                  点击点餐
+                </el-button>
+              </div>
             </div>
-            <div v-else>
-              <button 
-                class="order_btn" 
-                @click="handle_order"
-                :disabled="ordering"
-              >
-                {{ ordering ? '点餐中...' : '点击点餐' }}
-              </button>
-              <p v-if="order_msg" :class="['msg', order_success ? 'success' : 'error']">{{ order_msg }}</p>
+
+            <!-- 连续多天点餐模式 -->
+            <div v-if="order_mode === 'multi_day'">
+              <div class="remark_section">
+                <div class="remark_label">默认备注</div>
+                <el-input
+                  v-model="user_remark"
+                  type="textarea"
+                  placeholder="请输入默认备注（可在确认时单独修改每个日期的备注）"
+                  :rows="2"
+                />
+              </div>
+
+              <el-tabs v-model="active_tab" class="order_tabs">
+                <el-tab-pane label="按日期选择" name="date">
+                  <div class="date_picker_area">
+                    <el-date-picker
+                      v-model="date_range"
+                      type="daterange"
+                      range-separator="至"
+                      start-placeholder="开始日期"
+                      end-placeholder="结束日期"
+                      value-format="YYYY-MM-DD"
+                      :disabled-date="disable_past_date"
+                    />
+                  </div>
+                </el-tab-pane>
+                <el-tab-pane label="按周几选择" name="weekday">
+                  <div class="weekday_picker_area">
+                    <div class="week_selector">
+                      <el-radio-group v-model="week_choice" size="small">
+                        <el-radio-button value="this_week">本周</el-radio-button>
+                        <el-radio-button value="next_week">下周</el-radio-button>
+                      </el-radio-group>
+                    </div>
+                    <div class="weekday_selector">
+                      <el-checkbox-group v-model="selected_weekdays">
+                        <el-checkbox-button
+                          v-for="(day, index) in weekday_labels"
+                          :key="index"
+                          :value="weekday_values[index]"
+                          :disabled="is_weekday_disabled(weekday_values[index])"
+                        >
+                          {{ day }}
+                        </el-checkbox-button>
+                      </el-checkbox-group>
+                    </div>
+                    <div class="weekday_preview" v-if="selected_weekdays.length > 0">
+                      <span class="preview_label">将点餐 {{ computed_weekday_dates.length }} 天：</span>
+                      <span class="preview_dates">{{ preview_weekday_dates }}</span>
+                    </div>
+                  </div>
+                </el-tab-pane>
+              </el-tabs>
+
+              <div class="order_btn_area">
+                <el-button type="success" size="large" @click="handle_order_multi" :loading="ordering" class="order_btn">
+                  点击点餐
+                </el-button>
+              </div>
             </div>
           </div>
         </div>
 
+        <!-- 日历 -->
+        <div class="calendar_card">
+          <OrderCalendar 
+            ref="calendar_ref"
+            :user_id="user_id"
+            :order_dates="future_order_dates"
+            @cancel_order="handle_cancel_single_order"
+          />
+        </div>
+
+        <!-- 历史记录 -->
         <div class="history_card">
-          <button class="history_btn" @click="toggle_history">
+          <el-button @click="toggle_history" class="history_toggle_btn">
             {{ show_history ? '隐藏点餐记录' : '查看历史点餐' }}
-          </button>
+          </el-button>
           <div v-if="show_history" class="history_content">
             <div v-if="history_loading" class="loading">加载中...</div>
             <div v-else-if="order_history.length === 0" class="empty_history">
               暂无点餐记录
             </div>
-            <table v-else class="history_table">
-              <thead>
-                <tr>
-                  <th>日期</th> 
-                  <th>金额</th>
-                  <th>备注</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="order in order_history" :key="order.id">
-                  <td>{{ order.order_date }}</td> 
-                  <td>¥{{ order.amount }}</td>
-                  <td>{{ order.remark || '-' }}</td>
-                </tr>
-              </tbody>
-            </table>
+            <el-table v-else :data="order_history" stripe size="small">
+              <el-table-column prop="order_date" label="日期" width="120" />
+              <el-table-column prop="amount" label="金额" width="80">
+                <template #default="{ row }">
+                  ¥{{ row.amount }}
+                </template>
+              </el-table-column>
+              <el-table-column prop="remark" label="备注" min-width="100" show-overflow-tooltip />
+              <el-table-column label="类型" width="70">
+                <template #default="{ row }">
+                  <el-tag v-if="row.batch_id" type="success" size="small">批量</el-tag>
+                  <el-tag v-else type="info" size="small">单天</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column label="操作" width="140">
+                <template #default="{ row }">
+                  <el-button 
+                    v-if="is_future_date(row.order_date)"
+                    type="primary" 
+                    size="small" 
+                    link
+                    @click="handle_edit_remark(row)"
+                  >
+                    改备注
+                  </el-button>
+                  <el-button 
+                    v-if="is_future_date(row.order_date)"
+                    type="danger" 
+                    size="small" 
+                    link
+                    @click="handle_cancel_single_order(row.order_date)"
+                    :loading="canceling"
+                  >
+                    取消
+                  </el-button>
+                </template>
+              </el-table-column>
+            </el-table>
           </div>
         </div>
       </div>
     </div>
+
+    <!-- 多天点餐确认对话框 -->
+    <OrderConfirmDialog
+      v-model:visible="show_confirm_dialog"
+      :order_dates="confirm_order_dates"
+      :amount="user_amount"
+      :default_remark="user_remark"
+      @confirm="handle_confirm_order"
+    />
+
+    <!-- 修改备注对话框 -->
+    <OrderEditDialog
+      v-model:visible="show_edit_dialog"
+      :order="editing_order"
+      @confirm="handle_save_edit_remark"
+    />
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import OrderCalendar from '../../../components/OrderCalendar.vue'
+import OrderConfirmDialog from '../../../components/OrderConfirmDialog.vue'
+import OrderEditDialog from '../../../components/OrderEditDialog.vue'
 
 const router = useRouter()
+const calendar_ref = ref(null)
 const user_name = ref('')
 const user_hire_date = ref('')
 const user_amount = ref(0)
@@ -132,58 +243,185 @@ const ordered = ref(false)
 const loading = ref(true)
 const ordering = ref(false)
 const canceling = ref(false)
-const saving_remark = ref(false)
-const order_msg = ref('')
-const order_success = ref(false)
-const remark_msg = ref('')
-const remark_success = ref(false)
+const config = ref({})
+const future_order_dates = ref([])
+
+const today_str = new Date().toISOString().split('T')[0]
+
+/* 点餐模式 */
+const order_mode = ref('today')
+
+/* 日期选择 */
+const active_tab = ref('date')
+const date_range = ref([])
+
+/* 周几选择 */
+const week_choice = ref('next_week')
+const selected_weekdays = ref([1, 2, 3, 4, 5])
+const weekday_labels = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+const weekday_values = [1, 2, 3, 4, 5, 6, 0]
+
+/* 确认对话框 */
+const show_confirm_dialog = ref(false)
+const confirm_order_dates = ref([])
+
+/* 修改备注对话框 */
+const show_edit_dialog = ref(false)
+const editing_order = ref({})
+
+/* 历史记录 */
 const show_history = ref(false)
 const order_history = ref([])
 const history_loading = ref(false)
-const config = ref({})
+
+const disable_past_date = (time) => {
+  return time.getTime() < new Date(new Date().setHours(0, 0, 0, 0)).getTime()
+}
+
+const is_future_date = (date_str) => {
+  return date_str > today_str
+}
+
+/* 判断周几是否已过去（仅对本周有效） */
+function is_weekday_disabled(weekday) {
+  if (week_choice.value !== 'this_week') return false
+  
+  const now = new Date()
+  const day_of_week = now.getDay()
+  
+  const today_weekday = day_of_week === 0 ? 0 : day_of_week
+  
+  if (Number(weekday) === 0) {
+    return false
+  }
+  
+  return Number(weekday) < today_weekday
+}
+
+/* 计算本周/下周的起止日期 */
+function get_week_range(week_type) {
+  const now = new Date()
+  const day_of_week = now.getDay()
+  const monday_offset = day_of_week === 0 ? -6 : 1 - day_of_week
+  
+  let monday
+  if (week_type === 'this_week') {
+    monday = new Date(now)
+    monday.setDate(now.getDate() + monday_offset)
+  } else {
+    monday = new Date(now)
+    monday.setDate(now.getDate() + monday_offset + 7)
+  }
+  
+  const sunday = new Date(monday)
+  sunday.setDate(monday.getDate() + 6)
+  
+  return { monday, sunday }
+}
+
+/* 计算按周几选择的日期列表 */
+const computed_weekday_dates = computed(() => {
+  console.log('selected_weekdays:', selected_weekdays.value, 'week_choice:', week_choice.value)
+  if (selected_weekdays.value.length === 0) return []
+  
+  const { monday, sunday } = get_week_range(week_choice.value)
+  const dates = []
+  
+  let current = new Date(monday)
+  while (current <= sunday) {
+    const day_of_week = current.getDay()
+    const is_selected = selected_weekdays.value.some(w => Number(w) === day_of_week)
+    if (is_selected) {
+      const date_str = current.toISOString().split('T')[0]
+      if (date_str >= today_str) {
+        dates.push(date_str)
+      }
+    }
+    current.setDate(current.getDate() + 1)
+  }
+  
+  console.log('computed_weekday_dates:', dates)
+  return dates
+})
+
+const preview_weekday_dates = computed(() => {
+  const dates = computed_weekday_dates.value
+  if (dates.length === 0) return ''
+  if (dates.length > 5) {
+    return `${dates.slice(0, 5).join(', ')} 等${dates.length}天`
+  }
+  return dates.join(', ')
+})
+
+/* 生成按日期选择的日期列表 */
+function generate_date_range_dates() {
+  console.log('date_range:', date_range.value)
+  if (!date_range.value || !Array.isArray(date_range.value) || date_range.value.length !== 2) {
+    console.log('date_range 格式不正确')
+    return []
+  }
+  
+  if (!date_range.value[0] || !date_range.value[1]) {
+    console.log('date_range 值为空')
+    return []
+  }
+  
+  const dates = []
+  const start = new Date(date_range.value[0])
+  const end = new Date(date_range.value[1])
+  
+  console.log('start:', start, 'end:', end)
+  
+  let current = new Date(start)
+  while (current <= end) {
+    const date_str = current.toISOString().split('T')[0]
+    if (date_str >= today_str) {
+      dates.push(date_str)
+    }
+    current.setDate(current.getDate() + 1)
+  }
+  
+  console.log('生成的日期列表:', dates)
+  return dates
+}
+
+/* 生成多天点餐的日期列表 */
+function generate_multi_day_dates() {
+  if (active_tab.value === 'date') {
+    return generate_date_range_dates()
+  } else {
+    return computed_weekday_dates.value
+  }
+}
 
 const days_to_threshold = computed(() => {
   if (!user_hire_date.value || !config.value.years_threshold) return 0
-  
   const hire_date = new Date(user_hire_date.value)
   const threshold_date = new Date(hire_date)
   threshold_date.setFullYear(hire_date.getFullYear() + parseInt(config.value.years_threshold))
-  
-  const now = new Date()
-  const diff_time = threshold_date - now
+  const diff_time = threshold_date - new Date()
   const diff_days = Math.ceil(diff_time / (1000 * 60 * 60 * 24))
-  
   return diff_days > 0 ? diff_days : 0
 })
 
 const is_threshold_reached = computed(() => {
   if (!user_hire_date.value || !config.value.years_threshold) return false
-  
   const hire_date = new Date(user_hire_date.value)
   const threshold_date = new Date(hire_date)
   threshold_date.setFullYear(hire_date.getFullYear() + parseInt(config.value.years_threshold))
-  
-  const now = new Date()
-  return now >= threshold_date
+  return new Date() >= threshold_date
 })
 
 const threshold_progress = computed(() => {
   if (!user_hire_date.value || !config.value.years_threshold) return 0
-  
   const hire_date = new Date(user_hire_date.value)
   const threshold_date = new Date(hire_date)
   const years_threshold = parseInt(config.value.years_threshold)
   threshold_date.setFullYear(hire_date.getFullYear() + years_threshold)
-  
-  const now = new Date()
-  
-  if (now >= threshold_date) return 100
-  
+  if (new Date() >= threshold_date) return 100
   const total_days = (threshold_date - hire_date) / (1000 * 60 * 60 * 24)
-  const current_days = (now - hire_date) / (1000 * 60 * 60 * 24)
-  const progress = (current_days / total_days) * 100
-  
-  return Math.min(Math.max(progress, 0), 100)
+  const current_days = (new Date() - hire_date) / (1000 * 60 * 60 * 24)
+  return Math.min(Math.max((current_days / total_days) * 100, 0), 100)
 })
 
 const handle_logout = () => {
@@ -200,44 +438,13 @@ const load_user_info = async () => {
     const response = await fetch(`/api/auth/user/info?user_id=${user_id.value}`)
     if (response.ok) {
       const data = await response.json()
+      console.log('用户信息:', data)
       user_name.value = data.name
       user_hire_date.value = data.hire_date
       user_remark.value = data.remark || ''
-    } else {
-      console.error('获取用户信息失败')
     }
   } catch (err) {
     console.error(err)
-  }
-}
-
-const handle_save_remark = async () => {
-  remark_msg.value = ''
-  saving_remark.value = true
-  try {
-    const response = await fetch('/api/users/update_remark', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        user_id: user_id.value,
-        remark: user_remark.value
-      })
-    })
-    const data = await response.json()
-    if (response.ok) {
-      remark_success.value = true
-      remark_msg.value = data.message || '保存备注成功'
-    } else {
-      remark_success.value = false
-      remark_msg.value = data.error || '保存备注失败'
-    }
-  } catch (err) {
-    remark_success.value = false
-    remark_msg.value = '服务器错误，请稍后再试'
-  } finally {
-    saving_remark.value = false
   }
 }
 
@@ -258,8 +465,6 @@ const load_user_amount = async () => {
     if (response.ok) {
       const data = await response.json()
       user_amount.value = data.amount
-    } else {
-      console.error('获取金额失败')
     }
   } catch (err) {
     console.error(err)
@@ -272,7 +477,9 @@ const check_order_status = async () => {
     const response = await fetch(`/api/orders/status?user_id=${user_id.value}`)
     if (response.ok) {
       const data = await response.json()
+      console.log('订餐状态:', data)
       ordered.value = data.ordered
+      future_order_dates.value = data.order_dates || []
     }
   } catch (err) {
     console.error(err)
@@ -287,8 +494,7 @@ const load_order_history = async () => {
     const response = await fetch(`/api/orders/user?user_id=${user_id.value}`)
     if (response.ok) {
       order_history.value = await response.json()
-      console.log(  order_history.value);
-      
+      console.log('历史订单:', order_history.value)
     }
   } catch (err) {
     console.error(err)
@@ -297,65 +503,182 @@ const load_order_history = async () => {
   }
 }
 
-const handle_order = async () => {
-  order_msg.value = ''
+/* 今日点餐 */
+const handle_order_today = async () => {
   ordering.value = true
   try {
     const response = await fetch('/api/orders', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({ user_id: user_id.value, remark: user_remark.value })
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ 
+        user_id: user_id.value, 
+        remark: user_remark.value
+      })
     })
     const data = await response.json()
+    console.log('点餐响应:', data)
     if (response.ok) {
-      order_success.value = true
-      order_msg.value = data.message || '点餐成功'
+      ElMessage.success('点餐成功')
       ordered.value = true
-      if (show_history.value) {
-        load_order_history()
-      }
+      check_order_status()
+      if (calendar_ref.value) calendar_ref.value.refresh_calendar()
+      if (show_history.value) load_order_history()
     } else {
-      order_success.value = false
-      order_msg.value = data.error || '点餐失败'
+      ElMessage.error(data.error || '点餐失败')
     }
   } catch (err) {
-    order_success.value = false
-    order_msg.value = '服务器错误，请稍后再试'
+    console.error('点餐错误:', err)
+    ElMessage.error('服务器错误，请稍后再试')
   } finally {
     ordering.value = false
   }
 }
 
+/* 多天点餐 - 打开确认对话框 */
+const handle_order_multi = () => {
+  console.log('点击点餐按钮, active_tab:', active_tab.value)
+  const dates = generate_multi_day_dates()
+  console.log('生成的日期:', dates)
+  if (dates.length === 0) {
+    ElMessage.warning('请选择点餐日期')
+    return
+  }
+  confirm_order_dates.value = dates
+  show_confirm_dialog.value = true
+}
+
+/* 确认多天点餐 */
+const handle_confirm_order = async (order_items) => {
+  show_confirm_dialog.value = false
+  ordering.value = true
+  try {
+    const order_dates = order_items.map(item => item.date)
+    const first_remark = order_items.length > 0 ? order_items[0].remark : user_remark.value
+    
+    const response = await fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ 
+        user_id: user_id.value, 
+        remark: first_remark,
+        order_dates: order_dates
+      })
+    })
+    const data = await response.json()
+    console.log('批量点餐响应:', data)
+    if (response.ok) {
+      ElMessage.success(`点餐成功，共${data.success_count}天`)
+      check_order_status()
+      if (calendar_ref.value) calendar_ref.value.refresh_calendar()
+      if (show_history.value) load_order_history()
+    } else {
+      ElMessage.error(data.error || '点餐失败')
+    }
+  } catch (err) {
+    console.error('批量点餐错误:', err)
+    ElMessage.error('服务器错误，请稍后再试')
+  } finally {
+    ordering.value = false
+  }
+}
+
+/* 取消今日点餐 */
 const handle_cancel_order = async () => {
-  order_msg.value = ''
+  try {
+    await ElMessageBox.confirm('确定要取消今日点餐吗？', '提示', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
+  } catch {
+    return
+  }
+  
   canceling.value = true
   try {
     const response = await fetch('/api/orders/cancel', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ user_id: user_id.value })
     })
     const data = await response.json()
+    console.log('取消订单响应:', data)
     if (response.ok) {
-      order_success.value = true
-      order_msg.value = data.message || '取消成功'
+      ElMessage.success('取消成功')
       ordered.value = false
-      if (show_history.value) {
-        load_order_history()
-      }
+      check_order_status()
+      if (calendar_ref.value) calendar_ref.value.refresh_calendar()
+      if (show_history.value) load_order_history()
     } else {
-      order_success.value = false
-      order_msg.value = data.error || '取消失败'
+      ElMessage.error(data.error || '取消失败')
     }
   } catch (err) {
-    order_success.value = false
-    order_msg.value = '服务器错误，请稍后再试'
+    console.error('取消订单错误:', err)
+    ElMessage.error('服务器错误，请稍后再试')
   } finally {
     canceling.value = false
+  }
+}
+
+/* 取消单个日期的订单 */
+const handle_cancel_single_order = async (order_date) => {
+  canceling.value = true
+  try {
+    const response = await fetch('/api/orders/cancel', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ 
+        user_id: user_id.value,
+        order_dates: [order_date]
+      })
+    })
+    const data = await response.json()
+    console.log('取消订单响应:', data)
+    if (response.ok) {
+      ElMessage.success(`已取消 ${order_date} 的点餐`)
+      check_order_status()
+      if (calendar_ref.value) calendar_ref.value.refresh_calendar()
+      if (show_history.value) load_order_history()
+    } else {
+      ElMessage.error(data.error || '取消失败')
+    }
+  } catch (err) {
+    console.error('取消订单错误:', err)
+    ElMessage.error('服务器错误，请稍后再试')
+  } finally {
+    canceling.value = false
+  }
+}
+
+/* 修改备注 */
+const handle_edit_remark = (order) => {
+  editing_order.value = { ...order }
+  show_edit_dialog.value = true
+}
+
+const handle_save_edit_remark = async (updated_order) => {
+  show_edit_dialog.value = false
+  try {
+    const response = await fetch('/api/orders/user_update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        order_id: updated_order.id,
+        user_id: user_id.value,
+        remark: updated_order.remark
+      })
+    })
+    const data = await response.json()
+    console.log('修改备注响应:', data)
+    if (response.ok) {
+      ElMessage.success('备注修改成功')
+      if (show_history.value) load_order_history()
+    } else {
+      ElMessage.error(data.error || '修改失败')
+    }
+  } catch (err) {
+    console.error('修改备注错误:', err)
+    ElMessage.error('服务器错误，请稍后再试')
   }
 }
 
@@ -381,16 +704,16 @@ onMounted(async () => {
 <style scoped>
 .user_dashboard {
   min-height: 100vh;
-  background-color: #f0f2f5;
+  background-color: #f5f7fa;
 }
 
 .header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 20px 40px;
-  background-color: white;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  padding: 16px 32px;
+  background-color: #ffffff;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
 }
 
 .logo_container {
@@ -401,12 +724,12 @@ onMounted(async () => {
 .logo {
   height: 40px;
   width: auto;
-  margin-right: 20px;
+  margin-right: 16px;
 }
 
 .header h1 {
-  color: #333;
-  font-size: 24px;
+  color: #303133;
+  font-size: 22px;
   margin: 0;
 }
 
@@ -416,12 +739,13 @@ onMounted(async () => {
 }
 
 .settings_btn {
-  padding: 8px 20px;
+  padding: 8px 18px;
   background-color: #409eff;
   color: white;
   border: none;
-  border-radius: 4px;
+  border-radius: 6px;
   cursor: pointer;
+  font-size: 14px;
 }
 
 .settings_btn:hover {
@@ -429,60 +753,66 @@ onMounted(async () => {
 }
 
 .logout_btn {
-  padding: 8px 20px;
+  padding: 8px 18px;
   background-color: #909399;
   color: white;
   border: none;
-  border-radius: 4px;
+  border-radius: 6px;
   cursor: pointer;
+  font-size: 14px;
 }
 
 .content {
-  padding: 40px;
-  max-width: 800px;
+  padding: 24px;
+  max-width: 900px;
   margin: 0 auto;
 }
 
+/* 欢迎信息 + 金额 左右布局 */
+.info_row {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
 .welcome_card {
-  background-color: white;
-  padding: 30px;
+  flex: 1;
+  background-color: #ffffff;
+  padding: 24px;
   border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
-  margin-bottom: 30px;
-  text-align: center;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
 }
 
 .welcome_card h2 {
-  color: #333;
-  margin-bottom: 15px;
+  color: #303133;
+  margin-bottom: 12px;
+  font-size: 20px;
 }
 
 .user_info p {
-  color: #666;
-  font-size: 16px;
-  margin: 5px 0;
+  color: #606266;
+  font-size: 14px;
+  margin: 4px 0;
 }
 
 .threshold_progress {
-  margin-top: 20px;
-  max-width: 300px;
-  margin-left: auto;
-  margin-right: auto;
+  margin-top: 12px;
+  max-width: 240px;
 }
 
 .progress_bar {
   width: 100%;
-  height: 8px;
+  height: 6px;
   background-color: #f0f0f0;
-  border-radius: 4px;
+  border-radius: 3px;
   overflow: hidden;
-  margin-bottom: 8px;
+  margin-bottom: 4px;
 }
 
 .progress_fill {
   height: 100%;
   background-color: #409eff;
-  border-radius: 4px;
+  border-radius: 3px;
   transition: width 0.3s ease;
 }
 
@@ -492,208 +822,167 @@ onMounted(async () => {
 
 .progress_text {
   text-align: center;
+  font-size: 12px;
+  color: #909399;
+}
+
+.amount_card {
+  width: 160px;
+  background-color: #ffffff;
+  padding: 24px;
+  border-radius: 8px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.amount_label {
   font-size: 14px;
-  color: #666;
-  font-weight: 500;
+  color: #909399;
+  margin-bottom: 8px;
+}
+
+.amount_value {
+  font-size: 28px;
+  color: #e6a23c;
+  font-weight: bold;
 }
 
 .action_area {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 20px;
+  gap: 16px;
 }
 
-.amount_card, .order_card {
-  background-color: white;
-  padding: 40px;
+.order_card, .calendar_card, .history_card {
+  background-color: #ffffff;
+  padding: 24px;
   border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
-  text-align: center;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
 }
 
-.amount_display {
-  font-size: 18px;
-  color: #666;
+/* 点餐模式 */
+.order_mode_section {
+  margin-bottom: 20px;
 }
 
-.amount_value {
-  font-size: 32px;
-  color: #e6a23c;
-  font-weight: bold;
-}
-
-.order_btn {
-  padding: 20px 60px;
-  background-color: #67c23a;
-  color: white;
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-  font-size: 20px;
-}
-
-.order_btn:hover {
-  background-color: #85ce61;
-}
-
-.order_btn:disabled {
-  background-color: #b3e19d;
-  cursor: not-allowed;
-}
-
-.remark_section {
-  margin-bottom: 30px;
-  padding-bottom: 30px;
-  border-bottom: 1px solid #eee;
-}
-
-.remark_label {
-  font-size: 16px;
-  color: #333;
+.order_mode_label {
+  font-size: 15px;
+  color: #303133;
   margin-bottom: 10px;
-  text-align: left;
   font-weight: 500;
 }
 
-.remark_input {
+.order_mode_group {
   width: 100%;
-  padding: 12px;
-  border: 1px solid #ddd;
-  border-radius: 6px;
+}
+
+.order_mode_group .el-radio-button {
+  flex: 1;
+}
+
+/* 备注 */
+.remark_section {
+  margin-bottom: 20px;
+}
+
+.remark_label {
   font-size: 14px;
-  resize: vertical;
-  margin-bottom: 10px;
-  box-sizing: border-box;
+  color: #303133;
+  margin-bottom: 8px;
+  font-weight: 500;
 }
 
-.remark_input:focus {
-  outline: none;
-  border-color: #409eff;
-}
-
-.save_remark_btn {
-  padding: 10px 30px;
-  background-color: #409eff;
-  color: white;
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 14px;
-}
-
-.save_remark_btn:hover {
-  background-color: #66b1ff;
-}
-
-.save_remark_btn:disabled {
-  background-color: #a0cfff;
-  cursor: not-allowed;
-}
-
+/* 已点餐 */
 .ordered_area {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
+  gap: 16px;
+  padding: 20px 0;
 }
 
 .ordered_msg {
-  font-size: 24px;
+  font-size: 20px;
   color: #67c23a;
-}
-
-.cancel_order_btn {
-  padding: 12px 40px;
-  background-color: #f56c6c;
-  color: white;
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 16px;
-}
-
-.cancel_order_btn:hover {
-  background-color: #f78989;
-}
-
-.cancel_order_btn:disabled {
-  background-color: #fab6b6;
-  cursor: not-allowed;
 }
 
 .success_icon {
-  font-size: 32px;
-  margin-right: 10px;
+  font-size: 24px;
+  margin-right: 6px;
 }
 
-.loading {
-  color: #666;
-  padding: 20px;
+/* 点餐按钮 */
+.order_btn_area {
+  text-align: center;
+  padding: 10px 0;
 }
 
-.msg {
-  margin-top: 20px;
-  padding: 12px;
-  border-radius: 4px;
+.order_btn {
+  padding: 12px 48px;
   font-size: 16px;
 }
 
-.msg.success {
-  background-color: #f0f9eb;
-  color: #67c23a;
+/* Tab */
+.order_tabs {
+  margin-bottom: 16px;
 }
 
-.msg.error {
-  background-color: #fef0f0;
-  color: #f56c6c;
+.date_picker_area {
+  display: flex;
+  justify-content: center;
+  padding: 12px 0;
 }
 
-.history_card {
-  background-color: white;
-  padding: 30px;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
-  margin-top: 20px;
+.weekday_picker_area {
+  padding: 12px 0;
 }
 
-.history_btn {
-  padding: 10px 20px;
-  background-color: #909399;
-  color: white;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 14px;
+.week_selector {
+  margin-bottom: 12px;
 }
 
-.history_btn:hover {
-  background-color: #a6a9ab;
+.weekday_selector {
+  margin-bottom: 12px;
+}
+
+.weekday_preview {
+  padding: 10px;
+  background-color: #f5f7fa;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #606266;
+}
+
+.preview_label {
+  font-weight: 500;
+  color: #303133;
+}
+
+.preview_dates {
+  word-break: break-all;
+}
+
+/* 历史记录 */
+.history_toggle_btn {
+  width: 100%;
 }
 
 .history_content {
-  margin-top: 20px;
+  margin-top: 16px;
 }
 
-.history_table {
-  width: 100%;
-  border-collapse: collapse;
-  margin-top: 15px;
-}
-
-.history_table th, .history_table td {
-  padding: 12px;
-  text-align: left;
-  border-bottom: 1px solid #eee;
-}
-
-.history_table th {
-  background-color: #f5f7fa;
-  color: #666;
+.loading {
+  color: #909399;
+  padding: 20px;
+  text-align: center;
 }
 
 .empty_history {
   text-align: center;
-  color: #999;
+  color: #909399;
   padding: 20px;
 }
 </style>

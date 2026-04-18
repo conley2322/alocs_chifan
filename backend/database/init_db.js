@@ -42,6 +42,7 @@ function initTables() {
       amount REAL NOT NULL,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP,
       remark TEXT,
+      batch_id TEXT,
       FOREIGN KEY (user_id) REFERENCES users(id)
     )`);
 

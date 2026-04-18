@@ -41,6 +41,15 @@ function migrateTables() {
       }
     });
 
+    console.log('检查并添加 orders 表的 batch_id 字段...');
+    db.run(`ALTER TABLE orders ADD COLUMN batch_id TEXT`, (err) => {
+      if (err && !err.message.includes('duplicate column name')) {
+        console.error('添加 orders batch_id 字段失败:', err.message);
+      } else if (!err) {
+        console.log('添加 orders batch_id 字段成功');
+      }
+    });
+
     console.log('数据库迁移完成！');
     setTimeout(() => {
       db.close();
