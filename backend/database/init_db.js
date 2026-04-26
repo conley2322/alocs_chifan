@@ -1,0 +1,97 @@
+const sqlite3 = require('sqlite3').verbose();
+const path = require('path');
+
+const db_path = path.join(__dirname, 'ordering_system.db');
+
+const db = new sqlite3.Database(db_path, (err) => {
+  if (err) {
+    console.error('数据库连接失败:', err.message);
+  } else {
+    console.log('已连接到SQLite数据库');
+    initTables();
+  }
+});
+
+function initTables() {
+  db.serialize(() => {
+    db.run(`CREATE TABLE IF NOT EXISTS admins (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      username TEXT NOT NULL UNIQUE,
+      password TEXT NOT NULL
+    )`);
+
+    db.run(`CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      hire_date TEXT NOT NULL,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      browser_fingerprint TEXT,
+      ip_address TEXT,
+      bind_device INTEGER DEFAULT 0,
+      bind_type TEXT,
+      password TEXT,
+      password_encrypted TEXT,
+      remark TEXT
+    )`);
+
+    db.run(`CREATE TABLE IF NOT EXISTS orders (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      user_name TEXT NOT NULL,
+      order_date TEXT NOT NULL,
+      amount REAL NOT NULL,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      remark TEXT,
+      batch_id TEXT,
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    )`);
+
+    db.run(`CREATE TABLE IF NOT EXISTS config (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      key_name TEXT NOT NULL UNIQUE,
+      key_value TEXT NOT NULL
+    )`);
+
+    db.run(`CREATE TABLE IF NOT EXISTS operation_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      user_name TEXT NOT NULL,
+      operation_type TEXT NOT NULL,
+      operation_date TEXT NOT NULL,
+      remark TEXT,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )`);
+
+    db.run(`CREATE TABLE IF NOT EXISTS login_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      user_name TEXT NOT NULL,
+      browser_fingerprint TEXT,
+      ip_address TEXT,
+      login_status TEXT NOT NULL,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )`);
+
+    const stmt = db.prepare('INSERT OR IGNORE INTO admins (username, password) VALUES (?, ?)');
+    stmt.run('admin', 'admin123');
+    stmt.finalize();
+
+    const default_config = [
+      { key: 'order_start_time', value: '10:00' },
+      { key: 'order_end_time', value: '23:59' },
+      { key: 'years_threshold', value: '3' },
+      { key: 'amount_under_years', value: '10' },
+      { key: 'amount_over_years', value: '20' }
+    ];
+
+    const configStmt = db.prepare('INSERT OR IGNORE INTO config (key_name, key_value) VALUES (?, ?)');
+    default_config.forEach(item => {
+      configStmt.run(item.key, item.value);
+    });
+    configStmt.finalize();
+
+    console.log('数据库表初始化完成');
+  });
+}
+
+module.exports = db;
