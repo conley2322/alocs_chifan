@@ -3,8 +3,8 @@ const path = require('path');
 
 function download_template(req, res) {
   const template_data = [
-    { '名称': '张三', '入职时间': '2024-01-01' },
-    { '名称': '李四', '入职时间': '2023-06-15' }
+    { '名称': '张三', '入职时间': '2024-01-01', '公司': '上泓' },
+    { '名称': '李四', '入职时间': '2023-06-15', '公司': '开普乐' }
   ];
 
   const worksheet = xlsx.utils.json_to_sheet(template_data);

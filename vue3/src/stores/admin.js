@@ -28,6 +28,7 @@ function calculate_amount(hire_date, config) {
 
 export const use_admin_store = defineStore('admin', () => {
   const config = ref({})
+  const companies = ref([])
 
   const users = ref([])
   const users_total = ref(0)
@@ -95,9 +96,9 @@ export const use_admin_store = defineStore('admin', () => {
     }
   }
 
-  const add_user = async (name, hire_date) => {
+  const add_user = async (name, hire_date, company) => {
     try {
-      const data = await api.add_user(name, hire_date)
+      const data = await api.add_user(name, hire_date, company)
       if (data.message) {
         await load_users()
         return { success: true }
@@ -108,9 +109,9 @@ export const use_admin_store = defineStore('admin', () => {
     }
   }
 
-  const update_user = async (id, name, hire_date) => {
+  const update_user = async (id, name, hire_date, company) => {
     try {
-      const data = await api.update_user(id, name, hire_date)
+      const data = await api.update_user(id, name, hire_date, company)
       if (data.message) {
         await load_users()
         return { success: true }
@@ -168,12 +169,48 @@ export const use_admin_store = defineStore('admin', () => {
     await api.export_orders(date)
   }
 
+  const load_companies = async () => {
+    try {
+      const data = await api.get_companies()
+      companies.value = data || []
+    } catch (err) {
+      console.error(err)
+    }
+  }
+
+  const add_company_to_store = async (name) => {
+    try {
+      const data = await api.add_company(name)
+      if (data.message) {
+        companies.value = data.companies || companies.value
+        return { success: true }
+      }
+      return { success: false, error: data.error }
+    } catch (err) {
+      return { success: false, error: '服务器错误' }
+    }
+  }
+
+  const delete_company_from_store = async (id) => {
+    try {
+      const data = await api.delete_company(id)
+      if (data.message) {
+        companies.value = data.companies || companies.value
+        return { success: true }
+      }
+      return { success: false, error: data.error }
+    } catch (err) {
+      return { success: false, error: '服务器错误' }
+    }
+  }
+
   const download_template = () => {
     api.download_template()
   }
 
   return {
     config,
+    companies,
     users,
     users_total,
     users_page,
@@ -196,6 +233,9 @@ export const use_admin_store = defineStore('admin', () => {
     import_users,
     load_orders,
     export_orders: export_orders_data,
+    load_companies,
+    add_company: add_company_to_store,
+    delete_company: delete_company_from_store,
     download_template,
     calculate_amount
   }

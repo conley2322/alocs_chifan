@@ -113,26 +113,26 @@ export async function get_users_paginated(page, page_size) {
   return response.json()
 }
 
-export async function add_user(name, hire_date) {
+export async function add_user(name, hire_date, company) {
   const response = await fetch(`${API_BASE}/users`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'Authorization': `Bearer ${get_token()}`
     },
-    body: JSON.stringify({ name, hire_date })
+    body: JSON.stringify({ name, hire_date, company })
   })
   return response.json()
 }
 
-export async function update_user(id, name, hire_date) {
+export async function update_user(id, name, hire_date, company) {
   const response = await fetch(`${API_BASE}/users/update`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'Authorization': `Bearer ${get_token()}`
     },
-    body: JSON.stringify({ id, name, hire_date })
+    body: JSON.stringify({ id, name, hire_date, company })
   })
   return response.json()
 }
@@ -216,4 +216,92 @@ export async function export_orders(date) {
   a.click()
   document.body.removeChild(a)
   window.URL.revokeObjectURL(download_url)
+}
+
+export async function export_orders_by_user(start_date, end_date) {
+  let url = `${API_BASE}/orders/export_by_user?`
+  if (start_date && end_date) {
+    url += `start_date=${start_date}&end_date=${end_date}`
+  } else if (start_date) {
+    url += `date=${start_date}`
+  }
+  const response = await fetch(url, {
+    headers: { 'Authorization': `Bearer ${get_token()}` }
+  })
+  
+  if (!response.ok) {
+    if (response.status === 404) {
+      const data = await response.json()
+      throw new Error(data.error || '没有找到对应日期的点餐记录')
+    }
+    throw new Error('导出失败，请稍后重试')
+  }
+  
+  const blob = await response.blob()
+  const download_url = window.URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = download_url
+  a.download = `点餐记录_按用户_${start_date || '全部'}_${new Date().toISOString().split('T')[0]}.xlsx`
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  window.URL.revokeObjectURL(download_url)
+}
+
+export async function admin_create_order(user_id, order_dates, remark) {
+  const response = await fetch(`${API_BASE}/orders/admin_create`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${get_token()}`
+    },
+    body: JSON.stringify({ user_id, order_dates, remark })
+  })
+  return response.json()
+}
+
+export async function getAllUsers() {
+  const response = await fetch(`${API_BASE}/users`, {
+    headers: { 'Authorization': `Bearer ${get_token()}` }
+  })
+  return response.json()
+}
+
+export async function get_companies() {
+  const response = await fetch(`${API_BASE}/companies`, {
+    headers: { 'Authorization': `Bearer ${get_token()}` }
+  })
+  return response.json()
+}
+
+export async function add_company(name) {
+  const response = await fetch(`${API_BASE}/companies`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${get_token()}`
+    },
+    body: JSON.stringify({ name })
+  })
+  return response.json()
+}
+
+export async function delete_company(id) {
+  const response = await fetch(`${API_BASE}/companies/delete`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${get_token()}`
+    },
+    body: JSON.stringify({ id })
+  })
+  return response.json()
+}
+
+export async function get_company_analysis(date) {
+  const query = date ? `?date=${date}` : ''
+  const response = await fetch(`${API_BASE}/analysis/company_analysis${query}`, {
+    headers: { 'Authorization': `Bearer ${get_token()}` }
+  })
+  return response.json()
 }

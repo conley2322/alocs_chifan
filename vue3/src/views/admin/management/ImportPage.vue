@@ -61,6 +61,11 @@
             value-format="YYYY-MM-DD"
           />
         </el-form-item>
+        <el-form-item label="公司">
+          <el-select v-model="manual_user.company" placeholder="请选择公司">
+            <el-option v-for="c in store.companies" :key="c.id" :label="c.name" :value="c.name" />
+          </el-select>
+        </el-form-item>
         <el-form-item>
           <el-button type="success" @click="handle_add_user" :loading="adding_user">添加</el-button>
         </el-form-item>
@@ -85,13 +90,13 @@
       <el-skeleton v-if="store.loading" :rows="10" animated />
       <el-table v-else :data="store.users" stripe style="width: 100%" @selection-change="handle_selection_change">
         <el-table-column type="selection" width="55" :selectable="() => true" />
-        <el-table-column prop="name" label="姓名">
+        <el-table-column prop="name" label="姓名" min-width="120">
           <template #default="{ row }">
             <el-input v-if="editing_id === row.id" v-model="editing_user.name" size="small" />
             <span v-else>{{ row.name }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="hire_date" label="入职时间">
+        <el-table-column prop="hire_date" label="入职时间" width="160">
           <template #default="{ row }">
             <el-date-picker
               v-if="editing_id === row.id"
@@ -101,6 +106,16 @@
               value-format="YYYY-MM-DD"
             />
             <span v-else>{{ row.hire_date }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="company" label="公司" width="120">
+          <template #default="{ row }">
+            <el-select v-if="editing_id === row.id" v-model="editing_user.company" size="small">
+              <el-option v-for="c in store.companies" :key="c.id" :label="c.name" :value="c.name" />
+            </el-select>
+            <el-tag v-else :type="row.company === '开普乐' ? 'warning' : 'success'">
+              {{ row.company || '上泓' }}
+            </el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="amount" label="金额">
@@ -185,13 +200,13 @@ const import_mode = ref('new')
 
 const show_import_form = ref(false)
 const show_add_form = ref(false)
-const manual_user = ref({ name: '', hire_date: '' })
+const manual_user = ref({ name: '', hire_date: '', company: '上泓' })
 const adding_user = ref(false)
 const add_msg = ref('')
 const add_success = ref(false)
 
 const selected_users = ref([])
-const editing_user = ref({ id: null, name: '', hire_date: '' })
+const editing_user = ref({ id: null, name: '', hire_date: '', company: '上泓' })
 const editing_id = ref(null)
 
 const pageButtons = computed(() => {
@@ -275,11 +290,11 @@ const handle_add_user = async () => {
   adding_user.value = true
   add_msg.value = ''
   try {
-    const result = await store.add_user(manual_user.value.name, manual_user.value.hire_date)
+    const result = await store.add_user(manual_user.value.name, manual_user.value.hire_date, manual_user.value.company || '上泓')
     if (result.success) {
       add_success.value = true
       add_msg.value = '添加用户成功'
-      manual_user.value = { name: '', hire_date: '' }
+      manual_user.value = { name: '', hire_date: '', company: '上泓' }
     } else {
       add_success.value = false
       add_msg.value = result.error || '添加用户失败'
@@ -319,10 +334,10 @@ const start_edit = (user) => {
 const handle_save_edit = async () => {
   if (!editing_user.value || !editing_id.value) return
   try {
-    const result = await store.update_user(editing_id.value, editing_user.value.name, editing_user.value.hire_date)
+    const result = await store.update_user(editing_id.value, editing_user.value.name, editing_user.value.hire_date, editing_user.value.company)
     if (result.success) {
       editing_id.value = null
-      editing_user.value = { id: null, name: '', hire_date: '' }
+      editing_user.value = { id: null, name: '', hire_date: '', company: '上泓' }
     } else {
       ElMessage.error(result.error || '更新失败')
     }
@@ -333,7 +348,7 @@ const handle_save_edit = async () => {
 
 const cancel_edit = () => {
   editing_id.value = null
-  editing_user.value = { id: null, name: '', hire_date: '' }
+  editing_user.value = { id: null, name: '', hire_date: '', company: '上泓' }
 }
 
 const handle_unbind = async (user) => {
@@ -377,6 +392,7 @@ const handle_delete_single = async (user) => {
 const load_data = () => {
   store.load_users()
   store.load_config()
+  store.load_companies()
 }
 
 const handle_page_size_change = () => {

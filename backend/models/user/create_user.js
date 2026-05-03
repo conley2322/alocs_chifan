@@ -10,12 +10,18 @@ function format_local_datetime(date) {
   return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
 }
 
-function create_user(name, hire_date, callback) {
+function create_user(name, hire_date, company, callback) {
+  if (typeof company === 'function') {
+    callback = company;
+    company = '上泓';
+  }
+  if (!company) company = '上泓';
+  
   const now = new Date();
   const created_at = format_local_datetime(now);
   db.run(
-    'INSERT INTO users (name, hire_date, password, created_at) VALUES (?, ?, ?, ?)',
-    [name, hire_date, name, created_at],
+    'INSERT INTO users (name, hire_date, company, password, created_at) VALUES (?, ?, ?, ?, ?)',
+    [name, hire_date, company, name, created_at],
     function(err) {
       callback(err, this ? this.lastID : null);
     }

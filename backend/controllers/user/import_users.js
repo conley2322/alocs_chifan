@@ -66,6 +66,7 @@ function import_users(req, res) {
       data.forEach((row) => {
         const name = row['名称'] || row['name'] || row['姓名'];
         let hire_date = row['入职时间'] || row['hire_date'] || row['hireDate'];
+        const company = row['公司'] || row['company'] || '上泓';
 
         if (!name || !hire_date) {
           error_count++;
@@ -86,7 +87,7 @@ function import_users(req, res) {
           return;
         }
 
-        create_user(name, hire_date, (err) => {
+        create_user(name, hire_date, company, (err) => {
           if (err) {
             error_count++;
           } else {

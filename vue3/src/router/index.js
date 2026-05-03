@@ -50,6 +50,16 @@ const routes = [
             path: 'trend',
             name: 'AdminTrend',
             component: () => import('../views/admin/management/TrendPage.vue')
+          },
+          {
+            path: 'company_analysis',
+            name: 'AdminCompanyAnalysis',
+            component: () => import('../views/admin/analysis/CompanyAnalysisPage.vue')
+          },
+          {
+            path: 'tags',
+            name: 'AdminTags',
+            component: () => import('../views/admin/management/TagsPage.vue')
           }
         ]
       }

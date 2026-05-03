@@ -29,6 +29,7 @@ function export_orders(req, res) {
 
       const export_data = orders.map(order => ({
         '日期': order.order_date,
+        '公司': order.company || '上泓',
         '姓名': order.user_name,
         '金额': order.amount,
         '备注': order.remark || ''

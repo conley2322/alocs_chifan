@@ -20,10 +20,17 @@ function initTables() {
       password TEXT NOT NULL
     )`);
 
+    db.run(`CREATE TABLE IF NOT EXISTS companies (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )`);
+
     db.run(`CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
       hire_date TEXT NOT NULL,
+      company TEXT DEFAULT '上泓',
       created_at TEXT DEFAULT CURRENT_TIMESTAMP,
       browser_fingerprint TEXT,
       ip_address TEXT,
@@ -75,6 +82,13 @@ function initTables() {
     const stmt = db.prepare('INSERT OR IGNORE INTO admins (username, password) VALUES (?, ?)');
     stmt.run('admin', 'admin123');
     stmt.finalize();
+
+    const default_companies = ['上泓', '开普乐'];
+    const companyStmt = db.prepare('INSERT OR IGNORE INTO companies (name) VALUES (?)');
+    default_companies.forEach(name => {
+      companyStmt.run(name);
+    });
+    companyStmt.finalize();
 
     const default_config = [
       { key: 'order_start_time', value: '10:00' },

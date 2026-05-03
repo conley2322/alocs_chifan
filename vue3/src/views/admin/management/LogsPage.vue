@@ -29,6 +29,12 @@
         <el-button type="primary" @click="handle_search">搜索</el-button>
         <el-button @click="handle_reset">重置</el-button>
       </div>
+      <div class="action_section">
+        <el-button type="danger" size="small" @click="handle_delete_selected" :disabled="selected_ids.length === 0">
+          删除选中 ({{ selected_ids.length }})
+        </el-button>
+        <el-button type="warning" size="small" @click="handle_delete_old_logs">删除一个月前记录</el-button>
+      </div>
       <div class="sort_section">
         <label>排序方式：</label>
         <el-select v-model="sort_field" @change="handle_sort" style="width: 120px">
@@ -42,7 +48,8 @@
       </div>
     </div>
     <el-skeleton v-if="loading" :rows="10" animated />
-    <el-table v-else :data="logs" stripe style="width: 100%">
+    <el-table v-else :data="logs" stripe style="width: 100%" @selection-change="handle_selection_change">
+      <el-table-column type="selection" width="55" />
       <el-table-column prop="user_name" label="姓名" />
       <template v-if="log_type === 'operation'">
         <el-table-column prop="operation_type" label="操作类型">
@@ -82,6 +89,7 @@
 
 <script setup>
 import { ref, onMounted, onActivated } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 
 const get_token = () => localStorage.getItem('admin_token')
 
@@ -95,6 +103,8 @@ const search_user_name = ref('')
 const search_date = ref('')
 const sort_field = ref('created_at')
 const sort_order = ref('desc')
+const selected_ids = ref([])
+const deleting = ref(false)
 
 const load_logs = async () => {
   loading.value = true
@@ -135,8 +145,98 @@ const load_logs = async () => {
   }
 }
 
+const handle_selection_change = (selection) => {
+  selected_ids.value = selection.map(item => item.id)
+}
+
+const handle_delete_selected = async () => {
+  if (selected_ids.value.length === 0) return
+
+  try {
+    await ElMessageBox.confirm(
+      `确定要删除选中的 ${selected_ids.value.length} 条日志记录吗？`,
+      '确认删除',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    )
+    
+    deleting.value = true
+    const api_path = log_type.value === 'login' ? '/api/login_logs/delete' : '/api/logs/delete'
+    const response = await fetch(api_path, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${get_token()}`
+      },
+      body: JSON.stringify({
+        type: log_type.value,
+        ids: selected_ids.value
+      })
+    })
+    const data = await response.json()
+    if (data.message) {
+      ElMessage.success(data.message)
+      selected_ids.value = []
+      load_logs()
+    } else {
+      ElMessage.error(data.error || '删除失败')
+    }
+  } catch (err) {
+    if (err !== 'cancel') {
+      console.error(err)
+    }
+  } finally {
+    deleting.value = false
+  }
+}
+
+const handle_delete_old_logs = async () => {
+  try {
+    await ElMessageBox.confirm(
+      '确定要删除一个月前的所有日志记录吗？此操作不可恢复。',
+      '确认删除',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    )
+    
+    deleting.value = true
+    const api_path = log_type.value === 'login' ? '/api/login_logs/delete' : '/api/logs/delete'
+    const response = await fetch(api_path, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${get_token()}`
+      },
+      body: JSON.stringify({
+        type: log_type.value,
+        delete_old: true
+      })
+    })
+    const data = await response.json()
+    if (data.message) {
+      ElMessage.success(data.message)
+      load_logs()
+    } else {
+      ElMessage.error(data.error || '删除失败')
+    }
+  } catch (err) {
+    if (err !== 'cancel') {
+      console.error(err)
+    }
+  } finally {
+    deleting.value = false
+  }
+}
+
 const handle_log_type_change = () => {
   logs_page.value = 1
+  selected_ids.value = []
   load_logs()
 }
 
@@ -149,6 +249,7 @@ const handle_reset = () => {
   search_user_name.value = ''
   search_date.value = ''
   logs_page.value = 1
+  selected_ids.value = []
   load_logs()
 }
 
@@ -198,7 +299,7 @@ onActivated(() => {
   margin-bottom: 20px;
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   flex-wrap: wrap;
   gap: 15px;
   padding: 15px;
@@ -207,6 +308,13 @@ onActivated(() => {
 }
 
 .search_section {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.action_section {
   display: flex;
   align-items: center;
   gap: 10px;

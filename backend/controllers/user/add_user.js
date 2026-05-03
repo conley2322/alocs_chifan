@@ -28,7 +28,7 @@ function parse_date(date_value) {
 }
 
 function add_user(req, res) {
-  const { name, hire_date } = req.body;
+  const { name, hire_date, company } = req.body;
 
   if (!name || !hire_date) {
     return res.status(400).json({ error: '姓名和入职时间不能为空' });
@@ -39,7 +39,7 @@ function add_user(req, res) {
     return res.status(400).json({ error: '日期格式错误' });
   }
 
-  create_user(name, hire_date_formatted, (err, user_id) => {
+  create_user(name, hire_date_formatted, company || '上泓', (err, user_id) => {
     if (err) {
       return res.status(500).json({ error: '添加用户失败' });
     }

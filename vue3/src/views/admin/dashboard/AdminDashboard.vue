@@ -34,6 +34,8 @@ const tabs = [
   { key: 'config', label: '系统配置' },
   { key: 'import', label: '用户管理' },
   { key: 'orders', label: '点餐记录' },
+  { key: 'company_analysis', label: '公司分析' },
+  { key: 'tags', label: '标签管理' },
   { key: 'logs', label: '日志记录' },
   { key: 'trend', label: '点餐趋势' }
 ]

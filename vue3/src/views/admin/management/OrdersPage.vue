@@ -16,6 +16,7 @@
       <el-button @click="go_next_day">后一天</el-button>
       <el-button v-if="!is_today" type="success" @click="go_today">今天</el-button>
       <el-button type="primary" @click="show_export_dialog = true">导出Excel</el-button>
+      <el-button type="warning" @click="show_admin_order_dialog = true">补点餐</el-button>
     </div>
 
     <!-- 当日统计 -->
@@ -43,7 +44,8 @@
       <el-table-column prop="remark" label="备注" min_width="150" show_overflow_tooltip />
       <el-table-column label="订餐类型" width="120">
         <template #default="{ row }">
-          <el-tag v-if="row.batch_id" type="success">批量点餐</el-tag>
+          <el-tag v-if="row.order_type === '补点餐'" type="warning">补点餐</el-tag>
+          <el-tag v-else-if="row.batch_id" type="success">批量点餐</el-tag>
           <el-tag v-else type="info">单天点餐</el-tag>
         </template>
       </el-table-column>
@@ -69,27 +71,30 @@
     </div>
 
     <!-- 导出对话框 -->
-    <el-dialog v-model="show_export_dialog" title="导出Excel" width="500px">
-      <div class="export_options">
-        <el-radio-group v-model="export_type">
-          <el-radio value="today">今天</el-radio>
-          <el-radio value="this_month">这个月</el-radio>
-          <el-radio value="date_range">日期范围</el-radio>
-        </el-radio-group>
-        <div v-if="export_type === 'date_range'" class="date_range_picker">
+    <el-dialog v-model="show_export_dialog" title="导出点餐记录" width="450px">
+      <el-form label-width="80px">
+        <el-form-item label="导出类型">
+          <el-select v-model="export_type" style="width: 100%">
+            <el-option label="全部导出" value="all" />
+            <el-option label="本月导出" value="this_month" />
+            <el-option label="当月导出（按用户）" value="this_month_user" />
+            <el-option label="按日期范围导出" value="date_range" />
+            <el-option label="按日期范围导出（按用户）" value="date_range_user" />
+          </el-select>
+        </el-form-item>
+        <el-form-item v-if="export_type === 'date_range' || export_type === 'date_range_user'" label="日期范围">
           <el-date-picker
             v-model="export_date_range"
             type="daterange"
-            range_separator="至"
-            start_placeholder="开始日期"
-            end_placeholder="结束日期"
-            value_format="YYYY-MM-DD"
+            start-placeholder="开始日期"
+            end-placeholder="结束日期"
+            value-format="YYYY-MM-DD"
           />
-        </div>
-      </div>
+        </el-form-item>
+      </el-form>
       <template #footer>
         <el-button @click="show_export_dialog = false">取消</el-button>
-        <el-button type="primary" @click="handle_do_export" :loading="exporting">导出</el-button>
+        <el-button type="primary" @click="handle_export" :loading="exporting">导出</el-button>
       </template>
     </el-dialog>
 
@@ -145,12 +150,57 @@
         <el-button type="warning" @click="handle_confirm_cancel_batch" :loading="canceling_batch">确认取消</el-button>
       </template>
     </el-dialog>
+
+    <!-- 补点餐对话框 -->
+    <el-dialog v-model="show_admin_order_dialog" title="补点餐" width="500px">
+      <div class="admin_order_form">
+        <el-form :model="admin_order" label-width="80px">
+          <el-form-item label="选择用户">
+            <el-select
+              v-model="admin_order.user_id"
+              filterable
+              placeholder="搜索并选择用户"
+              style="width: 100%"
+            >
+              <el-option
+                v-for="user in all_users"
+                :key="user.id"
+                :label="`${user.name} (${user.company || '上泓'})`"
+                :value="user.id"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="选择日期">
+            <el-date-picker
+              v-model="admin_order.order_dates"
+              type="dates"
+              placeholder="选择多个日期"
+              value-format="YYYY-MM-DD"
+              style="width: 100%"
+            />
+          </el-form-item>
+          <el-form-item label="备注">
+            <el-input
+              v-model="admin_order.remark"
+              type="textarea"
+              :rows="3"
+              placeholder="请输入备注（可选）"
+            />
+          </el-form-item>
+        </el-form>
+      </div>
+      <template #footer>
+        <el-button @click="show_admin_order_dialog = false">取消</el-button>
+        <el-button type="warning" @click="handle_admin_create_order" :loading="admin_ordering">确认补点餐</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, onActivated } from 'vue'
 import { ElMessage } from 'element-plus'
+import { admin_create_order, getAllUsers, export_orders_by_user } from '../../../services/api'
 
 /* ==================== 响应式数据 ==================== */
 
@@ -206,6 +256,16 @@ const show_cancel_batch_dialog = ref(false)
 const cancel_batch_info = ref({})
 /** 取消批次中状态 */
 const canceling_batch = ref(false)
+
+/* 补点餐相关 */
+/** 补点餐对话框显示状态 */
+const show_admin_order_dialog = ref(false)
+/** 补点餐表单数据 */
+const admin_order = ref({ user_id: null, order_dates: [], remark: '' })
+/** 补点餐中状态 */
+const admin_ordering = ref(false)
+/** 所有用户列表 */
+const all_users = ref([])
 
 /* ==================== 计算属性 ==================== */
 
@@ -404,74 +464,86 @@ function handle_next_page() {
 /* ==================== 导出操作 ==================== */
 
 /** 执行导出 */
-async function handle_do_export() {
+async function handle_export() {
   exporting.value = true
   try {
-    let url = '/api/orders/export'
-    const params = new URLSearchParams()
+    const is_user_export = export_type.value.endsWith('_user');
 
-    if (export_type.value === 'today') {
-      const today = new Date().toISOString().split('T')[0]
-      params.append('start_date', today)
-      params.append('end_date', today)
-    } else if (export_type.value === 'this_month') {
-      const now = new Date()
-      const first_day = new Date(now.getFullYear(), now.getMonth(), 1)
-      const last_day = new Date(now.getFullYear(), now.getMonth() + 1, 0)
-      params.append('start_date', first_day.toISOString().split('T')[0])
-      params.append('end_date', last_day.toISOString().split('T')[0])
-    } else if (export_type.value === 'date_range' && export_date_range.value && export_date_range.value.length === 2) {
-      params.append('start_date', export_date_range.value[0])
-      params.append('end_date', export_date_range.value[1])
-    }
-
-    const query_string = params.toString()
-    if (query_string) {
-      url += '?' + query_string
-    }
-
-    const response = await fetch(url, {
-      headers: { 'Authorization': 'Bearer ' + get_token() }
-    })
-
-    if (!response.ok) {
-      if (response.status === 404 || response.status === 500) {
-        const data = await response.json()
-        ElMessage.error(data.error || '导出失败')
+    if (is_user_export) {
+      let start_date, end_date;
+      if (export_type.value === 'this_month_user') {
+        const now = new Date();
+        start_date = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+        end_date = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0];
+      } else if (export_type.value === 'date_range_user' && export_date_range.value && export_date_range.value.length === 2) {
+        start_date = export_date_range.value[0];
+        end_date = export_date_range.value[1];
       } else {
-        ElMessage.error('导出失败，请稍后重试')
+        ElMessage.error('请选择日期范围');
+        exporting.value = false;
+        return;
       }
-      return
+      await export_orders_by_user(start_date, end_date);
+    } else {
+      let url = '/api/orders/export';
+      const params = new URLSearchParams();
+      if (export_type.value === 'all') {
+      } else if (export_type.value === 'this_month') {
+        const now = new Date();
+        const first_day = new Date(now.getFullYear(), now.getMonth(), 1);
+        const last_day = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+        params.append('start_date', first_day.toISOString().split('T')[0]);
+        params.append('end_date', last_day.toISOString().split('T')[0]);
+      } else if (export_type.value === 'date_range' && export_date_range.value && export_date_range.value.length === 2) {
+        params.append('start_date', export_date_range.value[0]);
+        params.append('end_date', export_date_range.value[1]);
+      }
+
+      const query_string = params.toString();
+      if (query_string) {
+        url += '?' + query_string;
+      }
+
+      const response = await fetch(url, {
+        headers: { 'Authorization': 'Bearer ' + get_token() }
+      });
+
+      if (!response.ok) {
+        if (response.status === 404 || response.status === 500) {
+          const data = await response.json();
+          ElMessage.error(data.error || '导出失败');
+        } else {
+          ElMessage.error('导出失败，请稍后重试');
+        }
+        exporting.value = false;
+        return;
+      }
+
+      const blob = await response.blob();
+      const download_url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = download_url;
+      let file_suffix = '全部';
+      if (export_type.value === 'this_month') {
+        const now = new Date();
+        file_suffix = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+      } else if (export_type.value === 'date_range' && export_date_range.value && export_date_range.value.length === 2) {
+        file_suffix = export_date_range.value[0] + '_' + export_date_range.value[1];
+      }
+      a.download = '点餐记录_' + file_suffix + '_' + new Date().toISOString().split('T')[0] + '.xlsx';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(download_url);
     }
 
-    const blob = await response.blob()
-    const download_url = window.URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = download_url
-
-    let file_suffix = '全部'
-    if (export_type.value === 'today') {
-      file_suffix = new Date().toISOString().split('T')[0]
-    } else if (export_type.value === 'this_month') {
-      const now = new Date()
-      file_suffix = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0')
-    } else if (export_type.value === 'date_range' && export_date_range.value && export_date_range.value.length === 2) {
-      file_suffix = export_date_range.value[0] + '_' + export_date_range.value[1]
-    }
-
-    a.download = '点餐记录_' + file_suffix + '_' + new Date().toISOString().split('T')[0] + '.xlsx'
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
-    window.URL.revokeObjectURL(download_url)
-
-    show_export_dialog.value = false
-    ElMessage.success('导出成功')
+    show_export_dialog.value = false;
+    ElMessage.success('导出成功');
   } catch (err) {
-    console.error('导出错误:', err)
-    ElMessage.error('导出失败')
+    console.error('导出错误:', err);
+    ElMessage.error('导出失败');
   } finally {
-    exporting.value = false
+    exporting.value = false;
   }
 }
 
@@ -611,6 +683,7 @@ onMounted(function () {
   load_config()
   load_orders()
   load_filter_date_order_count()
+  load_all_users()
 })
 
 onActivated(function () {
@@ -618,6 +691,52 @@ onActivated(function () {
   load_orders()
   load_filter_date_order_count()
 })
+
+/** 加载所有用户列表 */
+async function load_all_users() {
+  try {
+    const data = await getAllUsers()
+    all_users.value = data || []
+  } catch (err) {
+    console.error('获取用户列表错误:', err)
+  }
+}
+async function handle_admin_create_order() {
+  if (!admin_order.value.user_id) {
+    ElMessage.warning('请选择用户')
+    return
+  }
+  if (!admin_order.value.order_dates || admin_order.value.order_dates.length === 0) {
+    ElMessage.warning('请选择至少一个日期')
+    return
+  }
+
+  admin_ordering.value = true
+  try {
+    const data = await admin_create_order(
+      admin_order.value.user_id,
+      admin_order.value.order_dates,
+      admin_order.value.remark
+    )
+    if (data.message) {
+      ElMessage.success('补点餐成功')
+      if (data.existing_dates && data.existing_dates.length > 0) {
+        ElMessage.warning(`以下日期已点餐：${data.existing_dates.join(', ')}`, { duration: 3000 })
+      }
+      show_admin_order_dialog.value = false
+      admin_order.value = { user_id: null, order_dates: [], remark: '' }
+      load_orders()
+      load_filter_date_order_count()
+    } else {
+      ElMessage.error(data.error || '补点餐失败')
+    }
+  } catch (err) {
+    console.error('补点餐错误:', err)
+    ElMessage.error('服务器错误，请稍后再试')
+  } finally {
+    admin_ordering.value = false
+  }
+}
 </script>
 
 <style scoped>
@@ -708,5 +827,10 @@ onActivated(function () {
   margin-top: 10px;
   color: #e6a23c;
   font-size: 13px;
+}
+
+/* 补点餐表单 */
+.admin_order_form {
+  padding: 10px 0;
 }
 </style>

@@ -27,6 +27,9 @@ app.use('/api/orders', require('./routes/order'));
 app.use('/api/logs', require('./routes/log'));
 app.use('/api/login_logs', require('./routes/login_log'));
 app.use('/api/amount', require('./routes/amount'));
+app.use('/api/companies', require('./routes/company'));
+app.use('/api/analysis', require('./routes/analysis'));
+app.use('/api/tags', require('./routes/tag'));
 
 console.log('路由加载完成');
 

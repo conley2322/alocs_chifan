@@ -25,9 +25,19 @@ function get_user_orders_calendar(req, res) {
     
     const order_dates = orders.map(order => order.order_date);
     
+    const order_details = {};
+    orders.forEach(order => {
+      order_details[order.order_date] = {
+        remark: order.remark || '',
+        created_at: order.created_at,
+        order_type: order.order_type || '正常点餐'
+      };
+    });
+    
     res.json({
       orders: orders,
       order_dates: order_dates,
+      order_details: order_details,
       start_date: default_start,
       end_date: default_end
     });

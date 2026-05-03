@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="user_dashboard">
     <div class="header">
       <div class="logo_container">
@@ -12,7 +12,7 @@
     </div>
 
     <div class="content">
-      <!-- 欢迎信息 + 金额 左右布局 -->
+      <!-- 欢迎信息 + 金额 + 月度统计 左右布局 -->
       <div class="info_row">
         <div class="welcome_card">
           <h2>欢迎，{{ user_name }}！</h2>
@@ -47,6 +47,23 @@
           <div class="amount_label">支付费用</div>
           <div class="amount_value">¥{{ user_amount }}</div>
         </div>
+        <!-- 本月点餐统计 -->
+        <div class="monthly_stats_card" v-if="monthly_stats">
+          <div class="monthly_stats_header">
+            <h3>本月点餐统计</h3>
+            <span class="month_label">{{ current_month_display }}</span>
+          </div>
+          <div class="monthly_stats_content">
+            <div class="stats_item">
+              <div class="stats_value">{{ monthly_stats.total_orders }}</div>
+              <div class="stats_label">本月已点餐次数</div>
+            </div>
+            <div class="stats_item">
+              <div class="stats_value amount">¥{{ monthly_stats.total_amount.toFixed(2) }}</div>
+              <div class="stats_label">本月累计金额</div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="action_area">
@@ -66,11 +83,63 @@
             <div v-if="order_mode === 'today'">
               <div class="remark_section">
                 <div class="remark_label">备注信息</div>
+                <div class="remark_tags_wrapper">
+                  <div class="remark_tags">
+                    <el-popover
+                      v-for="tag in remark_tags"
+                      :key="tag.id"
+                      trigger="contextmenu"
+                      placement="bottom"
+                      :width="120"
+                      :show-after="500"
+                    >
+                      <template #reference>
+                        <el-tag
+                          :type="get_tag_type(tag)"
+                          :effect="user_remark === tag.tag_name ? 'dark' : 'plain'"
+                          class="remark_tag"
+                          :class="{ 'selected': user_remark === tag.tag_name }"
+                          @click="user_remark = user_remark === tag.tag_name ? '' : tag.tag_name"
+                          @contextmenu.prevent="show_tag_menu(tag, $event)"
+                        >
+                          {{ tag.tag_name }}
+                          <el-icon v-if="tag.created_by === user_id && tag.is_public" class="tag_public_icon">
+                            <View />
+                          </el-icon>
+                        </el-tag>
+                      </template>
+                      <div v-if="tag.created_by === user_id" class="tag_context_menu">
+                        <el-button link size="small" @click="toggle_tag_public(tag)">
+                          {{ tag.is_public ? '设为私有' : '设为公开' }}
+                        </el-button>
+                        <el-button link size="small" type="danger" @click="delete_tag(tag)">
+                          删除标签
+                        </el-button>
+                      </div>
+                    </el-popover>
+                    <el-popover trigger="click" placement="bottom" :width="200">
+                      <template #reference>
+                        <el-tag type="info" effect="plain" class="remark_tag add_tag_btn">
+                          <el-icon><Plus /></el-icon>
+                          添加标签
+                        </el-tag>
+                      </template>
+                      <div class="add_tag_dialog">
+                        <el-input v-model="new_tag_name" placeholder="输入标签名称" size="small" />
+                        <el-checkbox v-model="new_tag_public" size="small" style="margin-top: 8px;">
+                          公开（其他人可见）
+                        </el-checkbox>
+                        <el-button type="primary" size="small" style="width: 100%; margin-top: 8px;" @click="handle_add_tag">
+                          确认添加
+                        </el-button>
+                      </div>
+                    </el-popover>
+                  </div>
+                </div>
                 <el-input
                   v-model="user_remark"
-                  type="textarea"
-                  placeholder="请输入备注"
-                  :rows="2"
+                  placeholder="点击标签选择或手动输入备注"
+                  class="remark_input"
                 />
               </div>
               <div v-if="ordered" class="ordered_area">
@@ -93,11 +162,62 @@
             <div v-if="order_mode === 'multi_day'">
               <div class="remark_section">
                 <div class="remark_label">默认备注</div>
+                <div class="remark_tags_wrapper">
+                  <div class="remark_tags">
+                    <el-popover
+                      v-for="tag in remark_tags"
+                      :key="tag.id"
+                      trigger="contextmenu"
+                      placement="bottom"
+                      :width="120"
+                      :show-after="500"
+                    >
+                      <template #reference>
+                        <el-tag
+                          :type="get_tag_type(tag)"
+                          :effect="user_remark === tag.tag_name ? 'dark' : 'plain'"
+                          class="remark_tag"
+                          :class="{ 'selected': user_remark === tag.tag_name }"
+                          @click="user_remark = user_remark === tag.tag_name ? '' : tag.tag_name"
+                        >
+                          {{ tag.tag_name }}
+                          <el-icon v-if="tag.created_by === user_id && tag.is_public" class="tag_public_icon">
+                            <View />
+                          </el-icon>
+                        </el-tag>
+                      </template>
+                      <div v-if="tag.created_by === user_id" class="tag_context_menu">
+                        <el-button link size="small" @click="toggle_tag_public(tag)">
+                          {{ tag.is_public ? '设为私有' : '设为公开' }}
+                        </el-button>
+                        <el-button link size="small" type="danger" @click="delete_tag(tag)">
+                          删除标签
+                        </el-button>
+                      </div>
+                    </el-popover>
+                    <el-popover trigger="click" placement="bottom" :width="200">
+                      <template #reference>
+                        <el-tag type="info" effect="plain" class="remark_tag add_tag_btn">
+                          <el-icon><Plus /></el-icon>
+                          添加标签
+                        </el-tag>
+                      </template>
+                      <div class="add_tag_dialog">
+                        <el-input v-model="new_tag_name" placeholder="输入标签名称" size="small" />
+                        <el-checkbox v-model="new_tag_public" size="small" style="margin-top: 8px;">
+                          公开（其他人可见）
+                        </el-checkbox>
+                        <el-button type="primary" size="small" style="width: 100%; margin-top: 8px;" @click="handle_add_tag">
+                          确认添加
+                        </el-button>
+                      </div>
+                    </el-popover>
+                  </div>
+                </div>
                 <el-input
                   v-model="user_remark"
-                  type="textarea"
-                  placeholder="请输入默认备注（可在确认时单独修改每个日期的备注）"
-                  :rows="2"
+                  placeholder="点击标签选择或手动输入备注（可在确认时单独修改每个日期的备注）"
+                  class="remark_input"
                 />
               </div>
 
@@ -155,11 +275,12 @@
         <!-- 日历 -->
         <div class="calendar_card">
           <OrderCalendar 
-            ref="calendar_ref"
-            :user_id="user_id"
-            :order_dates="future_order_dates"
-            @cancel_order="handle_cancel_single_order"
-          />
+          ref="calendar_ref"
+          :user_id="user_id"
+          :order_dates="future_order_dates"
+          @cancel_order="handle_cancel_single_order"
+          @order_day="handle_calendar_order"
+        />
         </div>
 
         <!-- 历史记录 -->
@@ -234,12 +355,15 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { View, Plus } from '@element-plus/icons-vue'
 import OrderCalendar from '../../../components/OrderCalendar.vue'
 import OrderConfirmDialog from '../../../components/OrderConfirmDialog.vue'
 import OrderEditDialog from '../../../components/OrderEditDialog.vue'
+
+const get_token = () => localStorage.getItem('admin_token') || localStorage.getItem('user_token') || ''
 
 const router = useRouter()
 const calendar_ref = ref(null)
@@ -254,6 +378,123 @@ const ordering = ref(false)
 const canceling = ref(false)
 const config = ref({})
 const future_order_dates = ref([])
+
+/* 备注标签 */
+const remark_tags = ref([])
+const new_tag_name = ref('')
+const new_tag_public = ref(false)
+
+const load_remark_tags = async () => {
+  try {
+    const response = await fetch(`/api/tags?user_id=${user_id.value}`)
+    if (response.ok) {
+      remark_tags.value = await response.json()
+    }
+  } catch (err) {
+    console.error('加载标签失败:', err)
+  }
+}
+
+const get_tag_type = (tag) => {
+  if (tag.created_by === 'admin') return 'primary'
+  if (tag.created_by === user_id.value) return 'success'
+  return 'warning'
+}
+
+const handle_add_tag = async () => {
+  if (!new_tag_name.value || new_tag_name.value.trim() === '') {
+    ElMessage.warning('请输入标签名称')
+    return
+  }
+  
+  try {
+    const response = await fetch('/api/tags/add', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        user_id: user_id.value,
+        tag_name: new_tag_name.value.trim(),
+        is_public: new_tag_public.value ? 1 : 0
+      })
+    })
+    const data = await response.json()
+    if (response.ok) {
+      ElMessage.success('添加成功')
+      new_tag_name.value = ''
+      new_tag_public.value = false
+      await load_remark_tags()
+    } else {
+      ElMessage.error(data.error || '添加失败')
+    }
+  } catch (err) {
+    console.error('添加标签错误:', err)
+    ElMessage.error('服务器错误')
+  }
+}
+
+const toggle_tag_public = async (tag) => {
+  try {
+    const response = await fetch('/api/tags/update_public', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        user_id: user_id.value,
+        tag_id: tag.id,
+        is_public: tag.is_public ? 0 : 1
+      })
+    })
+    const data = await response.json()
+    if (response.ok) {
+      ElMessage.success(data.message)
+      await load_remark_tags()
+    } else {
+      ElMessage.error(data.error || '操作失败')
+    }
+  } catch (err) {
+    console.error('更新标签错误:', err)
+    ElMessage.error('服务器错误')
+  }
+}
+
+const delete_tag = async (tag) => {
+  try {
+    await ElMessageBox.confirm(
+      `确定要删除标签「${tag.tag_name}」吗？`,
+      '确认删除',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    )
+  } catch {
+    return
+  }
+  
+  try {
+    const response = await fetch('/api/tags/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        user_id: user_id.value,
+        tag_id: tag.id
+      })
+    })
+    const data = await response.json()
+    if (response.ok) {
+      ElMessage.success(data.message)
+      await load_remark_tags()
+    } else {
+      ElMessage.error(data.error || '删除失败')
+    }
+  } catch (err) {
+    console.error('删除标签错误:', err)
+    ElMessage.error('服务器错误')
+  }
+}
+
+/* 月度统计 */
+const monthly_stats = ref(null)
 
 const today_str = new Date().toISOString().split('T')[0]
 
@@ -273,6 +514,21 @@ const weekday_values = [1, 2, 3, 4, 5, 6, 0]
 /* 确认对话框 */
 const show_confirm_dialog = ref(false)
 const confirm_order_dates = ref([])
+
+/* 监听周选择切换，自动移除已过去的日期 */
+watch(week_choice, (new_choice) => {
+  if (new_choice === 'this_week') {
+    const now = new Date()
+    const today_weekday = now.getDay()
+    const today_num = today_weekday === 0 ? 7 : today_weekday
+    
+    // 过滤掉已过去的日期
+    selected_weekdays.value = selected_weekdays.value.filter(weekday => {
+      const weekday_num = weekday === 0 ? 7 : weekday
+      return weekday_num >= today_num
+    })
+  }
+})
 
 /* 修改备注对话框 */
 const show_edit_dialog = ref(false)
@@ -296,15 +552,13 @@ function is_weekday_disabled(weekday) {
   if (week_choice.value !== 'this_week') return false
   
   const now = new Date()
-  const day_of_week = now.getDay()
+  const today_weekday = now.getDay()
   
-  const today_weekday = day_of_week === 0 ? 0 : day_of_week
+  // 将周日(0)转换为7，方便比较：周一=1, 周二=2, ..., 周六=6, 周日=7
+  const today_num = today_weekday === 0 ? 7 : today_weekday
+  const weekday_num = Number(weekday) === 0 ? 7 : Number(weekday)
   
-  if (Number(weekday) === 0) {
-    return false
-  }
-  
-  return Number(weekday) < today_weekday
+  return weekday_num < today_num
 }
 
 /* 计算本周/下周的起止日期 */
@@ -361,6 +615,24 @@ const preview_weekday_dates = computed(() => {
   }
   return dates.join(', ')
 })
+
+const current_month_display = computed(() => {
+  const now = new Date()
+  return `${now.getFullYear()}年${now.getMonth() + 1}月`
+})
+
+const load_monthly_stats = async () => {
+  try {
+    const ym = new Date().toISOString().slice(0, 7)
+    const response = await fetch(`/api/orders/monthly_stats?user_id=${user_id.value}&year_month=${ym}`)
+    const data = await response.json()
+    if (data.total_orders !== undefined) {
+      monthly_stats.value = data
+    }
+  } catch (err) {
+    console.error('获取月度统计错误:', err)
+  }
+}
 
 /* 生成按日期选择的日期列表 */
 function generate_date_range_dates() {
@@ -659,6 +931,69 @@ const handle_cancel_single_order = async (order_date) => {
   }
 }
 
+/* 点击日历格子点餐 */
+const handle_calendar_order = async (order_date) => {
+  // 如果备注为空，询问用户是否使用默认备注
+  let final_remark = user_remark.value
+  if (!final_remark || final_remark.trim() === '') {
+    try {
+      await ElMessageBox.confirm(
+        '备注为空，是否使用"正常"作为默认备注？',
+        '确认备注',
+        {
+          confirmButtonText: '使用默认备注',
+          cancelButtonText: '取消点餐',
+          type: 'warning'
+        }
+      )
+      final_remark = '正常'
+    } catch {
+      return
+    }
+  }
+  
+  try {
+    await ElMessageBox.confirm(
+      `确定要点餐 ${order_date} 吗？备注：${final_remark}`,
+      '确认点餐',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'info'
+      }
+    )
+  } catch {
+    return
+  }
+  
+  ordering.value = true
+  try {
+    const response = await fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ 
+        user_id: user_id.value,
+        remark: final_remark,
+        order_dates: [order_date]
+      })
+    })
+    const data = await response.json()
+    if (response.ok) {
+      ElMessage.success(`${order_date} 点餐成功`)
+      check_order_status()
+      if (calendar_ref.value) calendar_ref.value.refresh_calendar()
+      if (show_history.value) load_order_history()
+    } else {
+      ElMessage.error(data.error || '点餐失败')
+    }
+  } catch (err) {
+    console.error('点餐错误:', err)
+    ElMessage.error('服务器错误，请稍后再试')
+  } finally {
+    ordering.value = false
+  }
+}
+
 /* 修改备注 */
 const handle_edit_remark = (order) => {
   editing_order.value = { ...order }
@@ -707,6 +1042,8 @@ onMounted(async () => {
   await load_user_info()
   await load_user_amount()
   await check_order_status()
+  await load_monthly_stats()
+  await load_remark_tags()
 })
 </script>
 
@@ -888,6 +1225,14 @@ onMounted(async () => {
   justify-content: center;
 }
 
+.monthly_stats_card {
+  background-color: #ffffff;
+  padding: 24px;
+  border-radius: 8px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  min-width: 240px;
+}
+
 .amount_label {
   font-size: 14px;
   color: #909399;
@@ -911,6 +1256,54 @@ onMounted(async () => {
   padding: 24px;
   border-radius: 8px;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+}
+
+.monthly_stats_header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.monthly_stats_header h3 {
+  margin: 0;
+  color: #303133;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.month_label {
+  color: #909399;
+  font-size: 13px;
+}
+
+.monthly_stats_content {
+  display: flex;
+  gap: 20px;
+}
+
+.stats_item {
+  flex: 1;
+  text-align: center;
+  padding: 16px;
+  background-color: #f5f7fa;
+  border-radius: 6px;
+}
+
+.stats_value {
+  font-size: 24px;
+  font-weight: bold;
+  color: #409eff;
+  margin-bottom: 8px;
+}
+
+.stats_value.amount {
+  color: #f56c6c;
+}
+
+.stats_label {
+  font-size: 13px;
+  color: #909399;
 }
 
 /* 点餐模式 */
@@ -943,6 +1336,55 @@ onMounted(async () => {
   color: #303133;
   margin-bottom: 8px;
   font-weight: 500;
+}
+
+.remark_tags_wrapper {
+  width: 100%;
+}
+
+.remark_tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.remark_tag {
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+}
+
+.remark_tag:hover {
+  transform: scale(1.05);
+}
+
+.remark_tag.selected {
+  box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.3);
+}
+
+.tag_public_icon {
+  margin-left: 4px;
+  font-size: 12px;
+}
+
+.add_tag_btn {
+  border-style: dashed;
+}
+
+.add_tag_dialog {
+  display: flex;
+  flex-direction: column;
+}
+
+.tag_context_menu {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.remark_input {
+  width: 100%;
 }
 
 /* 已点餐 */

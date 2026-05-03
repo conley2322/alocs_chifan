@@ -2,7 +2,13 @@ const db = require('../../database/init_db');
 
 module.exports = (order_date, user_id, page, page_size, callback) => {
   const offset = (page - 1) * page_size;
-  let sql = `SELECT o.*, u.hire_date FROM orders o 
+  let sql = `SELECT o.*, u.hire_date, u.company,
+    CASE 
+      WHEN o.batch_id LIKE 'admin_batch_%' THEN '补点餐'
+      WHEN o.batch_id IS NOT NULL THEN '批量点餐'
+      ELSE '单天点餐'
+    END as order_type
+             FROM orders o 
              LEFT JOIN users u ON o.user_id = u.id 
              WHERE 1=1`;
   const params = [];
