@@ -137,6 +137,18 @@ export async function update_user(id, name, hire_date, company) {
   return response.json()
 }
 
+export async function update_user_login_status(user_id, can_login, login_remark) {
+  const response = await fetch(`${API_BASE}/users/update_login_status`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${get_token()}`
+    },
+    body: JSON.stringify({ user_id, can_login, login_remark })
+  })
+  return response.json()
+}
+
 export async function delete_users(ids) {
   const response = await fetch(`${API_BASE}/users/delete`, {
     method: 'POST',

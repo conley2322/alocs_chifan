@@ -88,15 +88,15 @@
         </div>
       </div>
       <el-skeleton v-if="store.loading" :rows="10" animated />
-      <el-table v-else :data="store.users" stripe style="width: 100%" @selection-change="handle_selection_change">
-        <el-table-column type="selection" width="55" :selectable="() => true" />
-        <el-table-column prop="name" label="姓名" min-width="120">
+      <el-table v-else :data="store.users" stripe class="users_table" @selection-change="handle_selection_change">
+        <el-table-column type="selection" width="48" :selectable="() => true" />
+        <el-table-column prop="name" label="姓名" width="100">
           <template #default="{ row }">
             <el-input v-if="editing_id === row.id" v-model="editing_user.name" size="small" />
-            <span v-else>{{ row.name }}</span>
+            <span v-else class="cell_text">{{ row.name }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="hire_date" label="入职时间" width="160">
+        <el-table-column prop="hire_date" label="入职时间" width="120">
           <template #default="{ row }">
             <el-date-picker
               v-if="editing_id === row.id"
@@ -105,56 +105,77 @@
               size="small"
               value-format="YYYY-MM-DD"
             />
-            <span v-else>{{ row.hire_date }}</span>
+            <span v-else class="cell_text">{{ row.hire_date }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="company" label="公司" width="120">
+        <el-table-column prop="company" label="公司" width="90">
           <template #default="{ row }">
             <el-select v-if="editing_id === row.id" v-model="editing_user.company" size="small">
               <el-option v-for="c in store.companies" :key="c.id" :label="c.name" :value="c.name" />
             </el-select>
-            <el-tag v-else :type="row.company === '开普乐' ? 'warning' : 'success'">
+            <el-tag v-else :type="row.company === '开普乐' ? 'warning' : 'success'" size="small">
               {{ row.company || '上泓' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="amount" label="金额">
+        <el-table-column prop="amount" label="金额" width="80" align="center">
           <template #default="{ row }">
-            ¥{{ store.calculate_amount(row.hire_date, store.config) }}
+            <span class="amount_text">¥{{ store.calculate_amount(row.hire_date, store.config) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="绑定信息" min-width="150">
-          <template #default="{ row }">
-            <div v-if="row.bind_device">
-              <div>{{ row.bind_type === 'ip' ? 'IP绑定' : '指纹绑定' }}</div>
-              <div class="bind_value">
-                {{ row.bind_type === 'ip' ? row.ip_address : row.browser_fingerprint }}
-              </div>
-            </div>
-            <span v-else class="bind_status unbound">未绑定</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="设备绑定" width="100">
+        <el-table-column label="设备" width="80" align="center">
           <template #default="{ row }">
             <span :class="['bind_status', row.bind_device ? 'bound' : 'unbound']">
               {{ row.bind_device ? '已绑定' : '未绑定' }}
             </span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="320">
+        <el-table-column label="允许登录" width="100" align="center">
+          <template #default="{ row }">
+            <el-switch
+              :model-value="row.can_login === 1 || row.can_login === undefined"
+              @change="(val) => handle_login_switch_change(row, val)"
+            />
+          </template>
+        </el-table-column>
+        <el-table-column label="登录备注" min-width="200">
+          <template #default="{ row }">
+            <div class="remark_cell">
+              <span class="remark_text">{{ row.login_remark || '-' }}</span>
+              <el-button type="primary" size="small" link @click="open_remark_dialog(row)">编辑</el-button>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="200" fixed="right">
           <template #default="{ row }">
             <template v-if="editing_id === row.id">
               <el-button type="success" size="small" @click="handle_save_edit">保存</el-button>
               <el-button size="small" @click="cancel_edit">取消</el-button>
             </template>
             <template v-else>
-              <el-button type="primary" size="small" @click="start_edit(row)">修改</el-button>
-              <el-button type="danger" size="small" @click="handle_delete_single(row)">删除</el-button>
-              <el-button v-if="row.bind_device" type="warning" size="small" @click="handle_unbind(row)">解除绑定</el-button>
+              <el-button type="primary" size="small" link @click="start_edit(row)">修改</el-button>
+              <el-button type="danger" size="small" link @click="handle_delete_single(row)">删除</el-button>
+              <el-button v-if="row.bind_device" type="warning" size="small" link @click="handle_unbind(row)">解绑</el-button>
             </template>
           </template>
         </el-table-column>
       </el-table>
+
+      <el-dialog v-model="remark_dialog_visible" title="编辑登录备注" width="500px" :close-on-click-modal="false">
+        <el-input
+          v-model="remark_dialog_value"
+          type="textarea"
+          :rows="4"
+          placeholder="请输入备注信息，例如：账号欠费请联系管理员"
+          maxlength="200"
+          show-word-limit
+        />
+        <template #footer>
+          <el-button @click="remark_dialog_visible = false">取消</el-button>
+          <el-button type="primary" @click="handle_save_remark_dialog">保存</el-button>
+        </template>
+      </el-dialog>
+
       <div v-if="!store.loading && store.users_total > 0" class="pagination">
         <div class="page_size_select">
           <label>每页显示：</label>
@@ -188,7 +209,7 @@
 import { ref, computed, onMounted, onActivated } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { use_admin_store } from '../../../stores/admin'
-import { update_user_binding } from '../../../services/api'
+import { update_user_binding, update_user_login_status } from '../../../services/api'
 
 const store = use_admin_store()
 
@@ -208,6 +229,11 @@ const add_success = ref(false)
 const selected_users = ref([])
 const editing_user = ref({ id: null, name: '', hire_date: '', company: '上泓' })
 const editing_id = ref(null)
+const login_remark_editing_id = ref(null)
+const login_remark_editing_value = ref('')
+const remark_dialog_visible = ref(false)
+const remark_dialog_value = ref('')
+const remark_dialog_row = ref(null)
 
 const pageButtons = computed(() => {
   const pages = []
@@ -365,6 +391,46 @@ const handle_unbind = async (user) => {
   }
 }
 
+const handle_login_switch_change = async (user, val) => {
+  const new_can_login = val ? 1 : 0
+  try {
+    const result = await update_user_login_status(user.id, new_can_login, user.login_remark || '')
+    if (result.message) {
+      user.can_login = new_can_login
+      ElMessage.success(val ? '已允许该用户登录' : '已禁止该用户登录')
+    } else {
+      ElMessage.error(result.error || '更新失败')
+    }
+  } catch (err) {
+    ElMessage.error('服务器错误')
+  }
+}
+
+const open_remark_dialog = (user) => {
+  remark_dialog_row.value = user
+  remark_dialog_value.value = user.login_remark || ''
+  remark_dialog_visible.value = true
+}
+
+const handle_save_remark_dialog = async () => {
+  if (!remark_dialog_row.value) return
+  try {
+    const user = remark_dialog_row.value
+    const result = await update_user_login_status(user.id, user.can_login === 0 ? 0 : 1, remark_dialog_value.value)
+    if (result.message) {
+      user.login_remark = remark_dialog_value.value
+      remark_dialog_visible.value = false
+      remark_dialog_value.value = ''
+      remark_dialog_row.value = null
+      ElMessage.success('备注更新成功')
+    } else {
+      ElMessage.error(result.error || '更新失败')
+    }
+  } catch (err) {
+    ElMessage.error('服务器错误')
+  }
+}
+
 const handle_delete_single = async (user) => {
   try {
     await ElMessageBox.confirm(
@@ -425,30 +491,12 @@ onActivated(() => {
 
 <style scoped>
 .import_page {
-  padding: 20px 0;
-}
-
-.bind_status {
-  padding: 4px 12px;
-  border-radius: 4px;
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.bind_status.bound {
-  background-color: #f0f9eb;
-  color: #67c23a;
-}
-
-.bind_status.unbound {
-  background-color: #f4f4f5;
-  color: #909399;
-}
-
-.bind_value {
-  font-size: 12px;
-  color: #666;
-  word-break: break-all;
+  height: calc(100vh - 64px - 48px);
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
 .section_header {
@@ -456,10 +504,12 @@ onActivated(() => {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 20px;
+  flex-shrink: 0;
 }
 
 .section_header h2 {
-  margin-bottom: 0;
+  margin: 0;
+  font-size: 20px;
   color: #333;
 }
 
@@ -470,6 +520,11 @@ onActivated(() => {
 
 .form_card {
   margin-bottom: 20px;
+  flex-shrink: 0;
+}
+
+.form_alert {
+  margin-top: 15px;
 }
 
 .upload_area {
@@ -481,18 +536,40 @@ onActivated(() => {
   margin: 15px 0;
 }
 
-.form_alert {
-  margin-top: 15px;
-}
-
 .add_form {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
 }
 
+.users_list_section {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.users_list_section :deep(.users_table) {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.users_list_section :deep(.el-table__body-wrapper) {
+  overflow-y: auto;
+  max-height: calc(100% - 60px);
+}
+
+.users_list_section :deep(.el-table__header-wrapper) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
 .list_header {
   margin-bottom: 15px;
+  flex-shrink: 0;
 }
 
 .batch_actions {
@@ -505,12 +582,6 @@ onActivated(() => {
   color: #666;
 }
 
-.users_list_section {
-  margin-top: 40px;
-  padding-top: 30px;
-  border-top: 1px solid #eee;
-}
-
 .pagination {
   display: flex;
   justify-content: center;
@@ -520,6 +591,7 @@ onActivated(() => {
   padding-top: 20px;
   border-top: 1px solid #eee;
   flex-wrap: wrap;
+  flex-shrink: 0;
 }
 
 .pagination span {
@@ -550,5 +622,51 @@ onActivated(() => {
 .page_buttons .el-button {
   min-width: 32px;
   padding: 0 8px;
+}
+
+.bind_status {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.bind_status.bound {
+  background-color: #f0f9eb;
+  color: #67c23a;
+}
+
+.bind_status.unbound {
+  color: #f56c6c;
+  background-color: #fef0f0;
+}
+
+.cell_text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+}
+
+.amount_text {
+  font-weight: 600;
+  color: #e6a23c;
+}
+
+.remark_cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.remark_text {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #666;
+  font-size: 13px;
 }
 </style>

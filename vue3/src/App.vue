@@ -19,7 +19,13 @@ body {
   background-color: #f5f5f5;
 }
 
+html, body {
+  height: 100%;
+  overflow-x: hidden;
+}
+
 #app {
   min-height: 100vh;
+  overflow-x: hidden;
 }
 </style>

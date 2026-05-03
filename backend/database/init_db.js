@@ -12,6 +12,36 @@ const db = new sqlite3.Database(db_path, (err) => {
   }
 });
 
+function addColumnIfNotExists(table, column, type) {
+  return new Promise((resolve) => {
+    db.all(`PRAGMA table_info(${table})`, (err, rows) => {
+      if (err) {
+        console.error(`获取 ${table} 表信息失败:`, err.message);
+        resolve();
+        return;
+      }
+      const exists = rows.some(r => r.name === column);
+      if (exists) {
+        resolve();
+        return;
+      }
+      db.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`, (alterErr) => {
+        if (alterErr) {
+          console.error(`添加 ${column} 字段失败:`, alterErr.message);
+        } else {
+          console.log(`添加 ${column} 字段成功`);
+        }
+        resolve();
+      });
+    });
+  });
+}
+
+async function migrateUsersTable() {
+  await addColumnIfNotExists('users', 'can_login', 'INTEGER DEFAULT 1');
+  await addColumnIfNotExists('users', 'login_remark', 'TEXT');
+}
+
 function initTables() {
   db.serialize(() => {
     db.run(`CREATE TABLE IF NOT EXISTS admins (
@@ -38,7 +68,9 @@ function initTables() {
       bind_type TEXT,
       password TEXT,
       password_encrypted TEXT,
-      remark TEXT
+      remark TEXT,
+      can_login INTEGER DEFAULT 1,
+      login_remark TEXT
     )`);
 
     db.run(`CREATE TABLE IF NOT EXISTS orders (
@@ -129,6 +161,8 @@ function initTables() {
 
     console.log('数据库表初始化完成');
   });
+
+  migrateUsersTable();
 }
 
 module.exports = db;

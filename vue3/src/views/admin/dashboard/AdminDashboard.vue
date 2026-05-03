@@ -79,14 +79,15 @@ watch(() => route.path, (new_path) => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 20px 40px;
+  padding: 8px 40px;
   background-color: white;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
 .header h1 {
   color: #333;
-  font-size: 24px;
+  font-size: 18px;
+  line-height: 1;
 }
 
 .content {

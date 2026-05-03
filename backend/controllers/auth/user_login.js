@@ -20,6 +20,16 @@ function user_login(req, res) {
       return res.status(404).json({ error: '用户不存在' });
     }
 
+    if (user.can_login === 0) {
+      create_login_log(user.id, user.name, browser_fingerprint, client_ip, 'failed', (logErr) => {
+        if (logErr) console.error('记录登录日志失败:', logErr);
+      });
+      return res.status(403).json({
+        error: '账号已被禁用，无法登录',
+        login_remark: user.login_remark || '请联系管理员'
+      });
+    }
+
     let login_success = false;
 
     if (user.bind_device === 1) {

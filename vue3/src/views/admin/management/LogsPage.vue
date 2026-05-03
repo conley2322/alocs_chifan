@@ -138,6 +138,7 @@ const load_logs = async () => {
     logs.value = data.logs || []
     logs_total.value = data.total || 0
     logs_total_pages.value = data.total_pages || 1
+    console.log('加载日志完成:', { count: logs.value.length, total: logs_total.value, page: logs_page.value })
   } catch (err) {
     console.error(err)
   } finally {
@@ -177,10 +178,12 @@ const handle_delete_selected = async () => {
       })
     })
     const data = await response.json()
+    console.log('删除响应:', data)
     if (data.message) {
       ElMessage.success(data.message)
       selected_ids.value = []
-      load_logs()
+      logs.value = []
+      await load_logs()
     } else {
       ElMessage.error(data.error || '删除失败')
     }

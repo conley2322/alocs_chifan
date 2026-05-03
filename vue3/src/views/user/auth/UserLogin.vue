@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="login_container">
     <div class="login_box">
       <div class="logo_container">
@@ -21,6 +21,10 @@
           <input v-model="password" type="text" :required="use_password_login" />
         </div>
         <button type="submit" class="submit_btn">登录</button>
+        <div v-if="login_remark" class="login_remark_box">
+          <div class="login_remark_title">提示信息</div>
+          <div class="login_remark_content">{{ login_remark }}</div>
+        </div>
       </form>
     </div>
   </div>
@@ -76,12 +80,15 @@ async function get_ip_address_from_server() {
   }
 }
 
+const login_remark = ref('')
+
 const handle_login = async () => {
   try {
+    login_remark.value = ''
     const data = await user_login(
-      name.value, 
-      browser_fingerprint.value, 
-      ip_address.value, 
+      name.value,
+      browser_fingerprint.value,
+      ip_address.value,
       false,
       '',
       password.value,
@@ -91,6 +98,9 @@ const handle_login = async () => {
       localStorage.setItem('user_id', data.user_id)
       router.push('/user/dashboard')
     } else {
+      if (data.login_remark) {
+        login_remark.value = data.login_remark
+      }
       ElMessage.error(data.error || '登录失败')
     }
   } catch (err) {
@@ -208,5 +218,27 @@ onMounted(() => {
   color: #f56c6c;
   text-align: center;
   margin-top: 15px;
+}
+
+.login_remark_box {
+  margin-top: 20px;
+  padding: 15px;
+  background-color: #fdf6ec;
+  border: 1px solid #f5dab1;
+  border-radius: 4px;
+}
+
+.login_remark_title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #e6a23c;
+  margin-bottom: 8px;
+}
+
+.login_remark_content {
+  font-size: 14px;
+  color: #8c6b3f;
+  line-height: 1.6;
+  word-break: break-all;
 }
 </style>
